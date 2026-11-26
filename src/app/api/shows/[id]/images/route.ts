@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { titleImages } from "@/lib/title-images";
+export const maxDuration = 30;
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
