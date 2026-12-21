@@ -22,6 +22,8 @@
   --tone-800: #30594b;
   --tone-850: #163e32;
   --tone-900: #0b241e;
+  --info: var(--accent);
+  --violet: var(--accent-2);
 }
 :root[data-site-theme="doom"] body::before {
   background:

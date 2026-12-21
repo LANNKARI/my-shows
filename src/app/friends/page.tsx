@@ -167,7 +167,7 @@ export default function FriendsPage() {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
               <span>👥 Мои друзья</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
                 {friends.length}
               </span>
             </h1>
@@ -190,7 +190,7 @@ export default function FriendsPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Введите имя или @username..."
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500 transition-colors"
             />
             {searching && (
               <div className="absolute right-3 top-3 w-4 h-4 border-2 border-neutral-600 border-t-white rounded-full animate-spin" />
@@ -228,7 +228,7 @@ export default function FriendsPage() {
                         size={32}
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white group-hover:text-blue-400 transition-colors truncate">
+                        <p className="text-xs font-semibold text-white group-hover:text-rose-400 transition-colors truncate">
                           <AccountName userId={u.id}>
                             {u.name || u.username}
                           </AccountName>
@@ -387,7 +387,7 @@ export default function FriendsPage() {
                       size={40}
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white group-hover:text-blue-400 transition-colors truncate">
+                      <p className="text-xs font-bold text-white group-hover:text-rose-400 transition-colors truncate">
                         <AccountName userId={f.id}>
                           {f.name || f.username}
                         </AccountName>

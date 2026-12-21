@@ -62,7 +62,7 @@
   --tone-800: #393653;
   --tone-850: #302d49;
   --tone-900: #17182f;
-  --tone-950: #0b0c23;
+  --tone-950: var(--bg);
   --info: #9cc5ff;
   --violet: #c5a4f5;
 }
@@ -170,7 +170,7 @@ body::before {
 .cosmetic-avatar[data-frame="frame-standard"] { background: var(--bg-3); border-color: var(--border); }
 .cosmetic-avatar[data-frame="frame-standard"] .cosmetic-avatar-face { color: var(--accent); }
 /* Preserve legibility over actual posters and custom profile covers. */
-.theme-cinematic, .profile-theme-header[data-custom-cover="true"] { --text: #f1efff; --text-dim: #c9c5da; --tone-50: #faf8ff; --tone-100: #f1efff; --tone-200: #e3dff4; --tone-300: #cdc8e1; --tone-400: #aaa7c6; --tone-500: #a09bb9; --tone-800: #393653; --tone-900: #17182f; --tone-950: #0b0c23; }
+.profile-theme-header[data-custom-cover="true"] { --text: #f1efff; --text-dim: #c9c5da; --tone-50: #faf8ff; --tone-100: #f1efff; --tone-200: #e3dff4; --tone-300: #cdc8e1; --tone-400: #aaa7c6; --tone-500: #a09bb9; --tone-800: #393653; --tone-900: #17182f; --tone-950: #0b0c23; }
 @layer utilities {
   .text-white { color: var(--text); }
   .hover\:text-white:hover { color: var(--text); }
@@ -199,7 +199,7 @@ body::before {
   .hover\:bg-blue-500:hover, .hover\:bg-indigo-500:hover { background-color: var(--accent-2); }
   .bg-blue-600.text-white, .bg-indigo-600.text-white { color: var(--on-accent); }
 }
-.theme-cinematic, .profile-theme-header[data-custom-cover="true"] {
+.profile-theme-header[data-custom-cover="true"] {
   --info: #9cc5ff;
   --violet: #c5a4f5;
   --gold: #f3ce79;
@@ -379,8 +379,8 @@ body::before {
 
 .home-hero .home-hero-image {opacity:1;transform:none;filter:none;object-position:65% 35%}
 .home-hero .hero-readable-copy {max-width:560px}
-.home-hero .home-hero-shade-side {background:linear-gradient(90deg,#0b0c23f5 0%,#0b0c23eb 26%,#0b0c23b3 42%,#0b0c2338 60%,#0b0c2300 76%)}
-.home-hero .home-hero-shade-bottom {background:linear-gradient(0deg,#0b0c2359 0%,#0b0c2314 28%,transparent 65%)}
+.home-hero .home-hero-shade-side {background:linear-gradient(90deg,color-mix(in srgb,var(--bg) 96%,transparent) 0%,color-mix(in srgb,var(--bg) 92%,transparent) 26%,color-mix(in srgb,var(--bg) 70%,transparent) 42%,color-mix(in srgb,var(--bg) 22%,transparent) 60%,transparent 76%)}
+.home-hero .home-hero-shade-bottom {background:linear-gradient(0deg,color-mix(in srgb,var(--bg) 35%,transparent) 0%,color-mix(in srgb,var(--bg) 8%,transparent) 28%,transparent 65%)}
 :root[data-theme="light"] .home-hero .home-hero-shade-side {background:linear-gradient(90deg,#f3f8effa 0%,#f3f8eff0 26%,#f3f8efcc 42%,#f3f8ef3b 60%,transparent 76%)}
 :root[data-theme="light"] .home-hero .home-hero-shade-bottom {background:linear-gradient(0deg,#f3f8ef3b 0%,transparent 42%)}
 .home-hero .hero-readable-copy h1 {font-size:40px;line-height:1.08}.home-hero .hero-readable-copy p{max-width:440px;font-size:13px;line-height:1.6}
