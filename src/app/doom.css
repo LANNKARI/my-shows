@@ -25,7 +25,7 @@
 }
 :root[data-site-theme="doom"] body::before {
   background:
-    linear-gradient(to top, #03130f 0%, transparent 34%),
+    var(--doom-fade, linear-gradient(to top, #03130f 0%, transparent 34%)),
     url("/backgrounds/doom.svg") right -3vw top 80px / min(36vw, 66vh) auto
       no-repeat,
     radial-gradient(ellipse at 87% 35%, #117c51, transparent 36%),
@@ -38,19 +38,6 @@
 :root[data-site-theme="doom"] :is(.promo-code-panel, .theme-reward-balance) {
   background: linear-gradient(110deg, #11352ef5, #071c17ed);
 }
-:root[data-site-theme="doom"] .rewards-page > h1::before {
-  content: "✦  ДОКТОР ДУМ";
-  display: block;
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: var(--gold);
-}
-@media (min-width: 1100px) {
-  :root[data-site-theme="doom"] .rewards-page {
-    margin-left: 0;
-    max-width: min(66vw, 1024px);
-  }
-}
 @media (max-width: 1099px) {
   :root[data-site-theme="doom"] body::before {
     background:
@@ -59,14 +46,22 @@
       radial-gradient(ellipse at 90% 170px, #117c51, transparent 245px),
       #03130f;
   }
-  :root[data-site-theme="doom"] .rewards-page > h1 {
-    max-width: 48%;
-    min-height: 200px;
-    padding-top: 36px;
-    font-size: clamp(24px, 7vw, 34px);
+}
+/* Fit the artwork to the space around the standard 64rem rewards column. */
+@media (min-width: 1100px) {
+  :root[data-site-theme="doom"] body:has(.rewards-page)::before {
+    --portrait-width: clamp(160px, 60vw - 38.4rem, 66vh);
+    background-size: auto, var(--portrait-width) auto, auto, auto, cover;
+    --doom-fade: linear-gradient(
+      to bottom,
+      transparent calc(80px + var(--portrait-width)),
+      #03130f calc(80px + var(--portrait-width) * 1.46)
+    );
   }
-  :root[data-site-theme="doom"] .rewards-page > h1::before {
-    font-size: 10px;
-    letter-spacing: 1px;
+}
+@media (max-width: 1099px) {
+  :root[data-site-theme="doom"] body:has(.rewards-page)::before {
+    background-size: auto, 90px auto, auto, auto;
+    background-position: center, right 10px top 64px, center, center;
   }
 }

@@ -54,3 +54,24 @@ for(const width of [390,1440]) test(`Doom promo unlocks a theme and restores it 
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('doom.png')});
 });
+
+test('Doom keeps the rewards layout aligned with the default theme', async ({page}) => {
+  await setup(page);
+  await page.goto('/rewards');
+  await expect(page.locator('.theme-reward-balance')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [390, 1024, 1440, 2048]) {
+    await page.setViewportSize({width, height: 980});
+    const layout = (theme: string) => page.evaluate(value => {
+      document.documentElement.dataset.siteTheme = value;
+      return Array.from(document.querySelectorAll('.rewards-page > *'), element => {
+        const {x, y, width, height} = element.getBoundingClientRect();
+        return {x, y, width, height};
+      });
+    }, theme);
+    const original = await layout('dark');
+    expect(await layout('doom')).toEqual(original);
+    const balance = await page.locator('.theme-reward-balance').boundingBox();
+    expect(Math.abs(balance!.x * 2 + balance!.width - width)).toBeLessThan(2);
+  }
+});
