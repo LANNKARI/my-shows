@@ -75,3 +75,25 @@ test('Doom keeps the rewards layout aligned with the default theme', async ({pag
     expect(Math.abs(balance!.x * 2 + balance!.width - width)).toBeLessThan(2);
   }
 });
+
+for (const width of [390, 1440]) test(`Doom background stays fixed across rewards navigation at ${width}px`, async ({page}) => {
+  await setup(page);
+  await page.setViewportSize({width, height: 800});
+  await page.route('**/api/site-theme', route => route.fulfill({json:{theme:'theme-doom'}}));
+  const background = () => page.evaluate(() => {
+    const style = getComputedStyle(document.body, '::before');
+    return { position: style.position, inset: style.inset, background: style.background };
+  });
+  await page.route('**/api/popcorn?action=get-quiz', route => route.fulfill({json:{limitReached:true, dailyUsed:10}}));
+  await page.goto('/rewards/quiz');
+  await expect(page.locator('html')).toHaveAttribute('data-site-theme','doom');
+  const original = await background();
+  expect(original.position).toBe('fixed');
+  expect(original.background).toContain('doom.svg');
+  await page.locator('main a[href="/rewards"]').first().click();
+  await expect(page.locator('.rewards-page')).toBeVisible();
+  expect(await background()).toEqual(original);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await background()).toEqual(original);
+});

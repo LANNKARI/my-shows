@@ -25,7 +25,7 @@
 }
 :root[data-site-theme="doom"] body::before {
   background:
-    var(--doom-fade, linear-gradient(to top, #03130f 0%, transparent 34%)),
+    linear-gradient(to top, #03130f 0%, transparent 34%),
     url("/backgrounds/doom.svg") right -3vw top 80px / min(36vw, 66vh) auto
       no-repeat,
     radial-gradient(ellipse at 87% 35%, #117c51, transparent 36%),
@@ -45,23 +45,5 @@
       url("/backgrounds/doom.svg") right -32px top 64px / 250px auto no-repeat,
       radial-gradient(ellipse at 90% 170px, #117c51, transparent 245px),
       #03130f;
-  }
-}
-/* Fit the artwork to the space around the standard 64rem rewards column. */
-@media (min-width: 1100px) {
-  :root[data-site-theme="doom"] body:has(.rewards-page)::before {
-    --portrait-width: clamp(160px, 60vw - 38.4rem, 66vh);
-    background-size: auto, var(--portrait-width) auto, auto, auto, cover;
-    --doom-fade: linear-gradient(
-      to bottom,
-      transparent calc(80px + var(--portrait-width)),
-      #03130f calc(80px + var(--portrait-width) * 1.46)
-    );
-  }
-}
-@media (max-width: 1099px) {
-  :root[data-site-theme="doom"] body:has(.rewards-page)::before {
-    background-size: auto, 90px auto, auto, auto;
-    background-position: center, right 10px top 64px, center, center;
   }
 }
