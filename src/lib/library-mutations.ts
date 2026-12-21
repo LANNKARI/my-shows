@@ -31,7 +31,12 @@ function validId(id: unknown): asserts id is number {
 }
 const revision = (entry: { updatedAt: Date }) =>
   new Date(Math.max(Date.now(), entry.updatedAt.getTime() + 1));
-async function lockedEntry(tx: Tx, userId: string, showId: number) {
+async function lockedEntry(
+  tx: Tx,
+  userId: string,
+  showId: number,
+  planOnly = false,
+) {
   // Existing library writes need one indexed owner-scoped lock, not a no-op upsert.
   const owned = await tx.$queryRaw<
     { id: number }[]
@@ -42,7 +47,8 @@ async function lockedEntry(tx: Tx, userId: string, showId: number) {
       include,
     });
   let show = await tx.show.findUnique({ where: { id: showId } });
-  if (!show) show = await tx.show.findFirst({ where: { tmdbId: showId } });
+  if (!show && !planOnly)
+    show = await tx.show.findFirst({ where: { tmdbId: showId } });
   if (!show) throw new ProgressError(404, "Тайтл не найден");
   const existing = await tx.userShow.findUnique({
     where: { userId_showId: { userId, showId: show.id } },
@@ -56,7 +62,15 @@ async function lockedEntry(tx: Tx, userId: string, showId: number) {
       userId,
       showId: show.id,
       kind: show.kind,
-      status: "watching",
+      status: planOnly ? "planned" : "watching",
+      ...(planOnly
+        ? {
+            totalEpisodes:
+              show.kind === "movie"
+                ? 1
+                : await tx.episode.count({ where: { showId } }),
+          }
+        : {}),
       ...defaults,
     },
   });
@@ -176,7 +190,14 @@ export async function saveLibrary(
   const error = validateLibraryInput(body);
   if (error) throw new ProgressError(400, error);
   return transaction(async (tx) => {
-    const entry = await lockedEntry(tx, userId, showId);
+    // A feed card can be stale. Only set the status on creation.
+    const planOnly = body.onlyIfMissing === true && body.status === "planned";
+    const entry = await lockedEntry(tx, userId, showId, planOnly);
+    if (planOnly)
+      return tx.userShow.findUniqueOrThrow({
+        where: { id: entry.id },
+        include: { progress: true, ratings: true },
+      });
     const at = revision(entry);
     if (body.status === "completed") {
       await ensureMovie(tx, entry);

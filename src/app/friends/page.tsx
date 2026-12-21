@@ -1,423 +1,590 @@
 "use client";
-import CosmeticAvatar from "@/components/CosmeticAvatar";
-
-import { AccountName } from "@/components/AccountAccess";
-
-import React, { useState, useEffect, useCallback } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import CosmeticAvatar from "@/components/CosmeticAvatar";
+import { AccountName } from "@/components/AccountAccess";
+import { tmdbImageUrl } from "@/lib/tmdb-image";
+import "./friends.css";
 
-interface FriendUser {
+type Relation = "friends" | "pending_sent" | "pending_received" | "none";
+type Person = {
   id: string;
   username: string;
   name: string | null;
   avatarUrl: string | null;
-  friendshipStatus?: "none" | "pending_sent" | "pending_received" | "friends";
+  friendshipStatus?: Relation;
+};
+type Connections = {
+  friends: Person[];
+  incomingRequests: { user: Person }[];
+  outgoingRequests: { user: Person }[];
+};
+type Activity = {
+  user: Person;
+  title: {
+    id: number;
+    name: string;
+    posterUrl: string | null;
+    kind: string;
+    year?: string;
+  };
+  episode: { season: number; episode: number; watchedAt: string };
+  progress: { watched: number; total: number };
+  inLibrary: boolean;
+};
+const paths = {
+  search: "M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0",
+  add: "M15 20v-1a6 6 0 0 0-12 0v1M9 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M19 8v6M16 11h6",
+  pulse: "M2 12h5l4-9 4 18 3-9h4",
+  plus: "M12 5v14M5 12h14",
+  check: "M4 13l5 5L20 6",
+};
+function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  );
 }
 
-interface IncomingRequest {
-  friendshipId: number;
-  user: FriendUser;
-  createdAt: string;
+function useList<T>(
+  url: string,
+  version: number,
+  delay = 0,
+): { data?: T; error?: string } {
+  const [result, setResult] = useState<{
+    url: string;
+    data?: T;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await fetch(url, {
+          cache: "no-store",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15000),
+          ]),
+        });
+        if (!response.ok) throw Error(String(response.status));
+        const data = await response.json();
+        if (!controller.signal.aborted) setResult({ url, data });
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setResult({
+            url,
+            error:
+              e instanceof Error && e.message === "401"
+                ? "Войдите в аккаунт"
+                : "Не удалось загрузить данные",
+          });
+      }
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [url, version, delay]);
+  return result?.url === url ? result : {};
+}
+function Profile({
+  person: p,
+  compact = false,
+}: {
+  person: Person;
+  compact?: boolean;
+}) {
+  return (
+    <Link className="fr-person" href={`/u/${encodeURIComponent(p.username)}`}>
+      <CosmeticAvatar
+        userId={p.id}
+        name={p.name || p.username}
+        src={p.avatarUrl}
+        size={compact ? 26 : 44}
+      />
+      <span>
+        <b>
+          <AccountName userId={p.id}>{p.name || p.username}</AccountName>
+        </b>
+        {compact ? <small> посмотрел</small> : <small>@{p.username}</small>}
+      </span>
+    </Link>
+  );
+}
+function Search({
+  value,
+  change,
+  label,
+}: {
+  value: string;
+  change: (s: string) => void;
+  label: string;
+}) {
+  return (
+    <label className="fr-input">
+      <Icon name="search" />
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(event) => change(event.target.value)}
+      />
+    </label>
+  );
+}
+function relativeTime(value: string) {
+  const date = new Date(value),
+    minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (minutes < 1) return "Только что";
+  if (minutes < 60) return `${minutes} мин назад`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} ч назад`;
+  return date.toLocaleString("ru-RU", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+function Feed({ version, retry }: { version: number; retry: () => void }) {
+  const { data, error } = useList<Activity[]>("/api/friends/activity", version);
+  const [saving, setSaving] = useState<number | null>(null);
+  const [added, setAdded] = useState<number[]>([]);
+  const [notice, setNotice] = useState("");
+  const lock = useRef(false);
+  async function plan(title: Activity["title"]) {
+    if (lock.current) return;
+    lock.current = true;
+    setSaving(title.id);
+    setNotice("");
+    try {
+      const response = await fetch("/api/user-shows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          showId: title.id,
+          status: "planned",
+          onlyIfMissing: true,
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      setAdded((old) => [...old, title.id]);
+      setNotice(
+        result.item.status === "planned"
+          ? `«${title.name}» добавлено в планы`
+          : "Уже в библиотеке",
+      );
+      window.dispatchEvent(new Event("user-shows-updated"));
+    } catch {
+      setNotice("Не удалось добавить в планы. Попробуйте ещё раз.");
+    } finally {
+      lock.current = false;
+      setSaving(null);
+    }
+  }
+  return (
+    <section className="fr-feed">
+      <h2>
+        <Icon name="pulse" />
+        Активность друзей
+      </h2>
+      {notice && <p role="status">{notice}</p>}
+      {error ? (
+        <button onClick={retry}>{error} · Повторить</button>
+      ) : !data ? (
+        <p>Загрузка…</p>
+      ) : !data.length ? (
+        <p className="fr-panel">
+          Здесь появятся просмотры друзей за последние 30 дней.
+        </p>
+      ) : (
+        data.map(({ user, title, progress, episode, inLibrary }) => {
+          const movie = title.kind === "movie",
+            href = `/show/${title.id}?type=${movie ? "movie" : "tv"}`,
+            owned = inLibrary || added.includes(title.id);
+          return (
+            <article className="fr-panel" key={user.id + ":" + title.id}>
+              <Link
+                className="fr-cover"
+                href={href}
+                aria-label={`Карточка «${title.name}»`}
+              >
+                {title.posterUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={tmdbImageUrl(title.posterUrl)}
+                    alt=""
+                    loading="lazy"
+                  />
+                ) : (
+                  "▶"
+                )}
+              </Link>
+              <div className="fr-detail">
+                <div className="fr-by">
+                  <Profile person={user} compact />
+                  <time dateTime={episode.watchedAt}>
+                    {relativeTime(episode.watchedAt)}
+                  </time>
+                </div>
+                <h3>
+                  <Link href={href}>{title.name}</Link>
+                </h3>
+                <span>
+                  {movie
+                    ? ["Фильм", title.year].filter(Boolean).join(" · ")
+                    : `${episode.season} сезон · ${episode.episode} серия`}
+                </span>
+                <div className="fr-progress">
+                  {movie ? (
+                    <b>✓ Просмотрено</b>
+                  ) : (
+                    <>
+                      <progress
+                        aria-label="Прогресс просмотра"
+                        value={progress.watched}
+                        max={progress.total || 1}
+                      />
+                      {progress.watched} из {progress.total} серий
+                    </>
+                  )}
+                </div>
+              </div>
+              {owned ? (
+                <Link
+                  className="fr-square"
+                  href={`/library/${title.id}`}
+                  aria-label={`Открыть трекер «${title.name}»`}
+                  title="В библиотеке · Открыть трекер"
+                >
+                  <Icon name="check" />
+                </Link>
+              ) : (
+                <button
+                  className="fr-square"
+                  aria-label={`Добавить «${title.name}» в планы`}
+                  title="Добавить в планы"
+                  disabled={saving !== null}
+                  onClick={() => void plan(title)}
+                >
+                  {saving === title.id ? "…" : <Icon name="plus" />}
+                </button>
+              )}
+            </article>
+          );
+        })
+      )}
+    </section>
+  );
 }
 
 export default function FriendsPage() {
-  const [friends, setFriends] = useState<FriendUser[]>([]);
-  const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Поиск пользователей
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<FriendUser[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-
-  const fetchFriendships = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/friendships");
-      if (res.ok) {
-        const data = await res.json();
-        setFriends(data.friends || []);
-        setIncoming(data.incomingRequests || []);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const [tab, setTab] = useState(0),
+    [filter, setFilter] = useState(""),
+    [query, setQuery] = useState(""),
+    [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [menu, setMenu] = useState(""),
+    [remove, setRemove] = useState<Person | null>(null);
+  const lock = useRef(false),
+    dialog = useRef<HTMLDialogElement>(null);
+  const clean = (s: string) => s.trim().replace(/^@+/, "").toLowerCase();
+  const { data, error: loadError } = useList<Connections>(
+    "/api/friendships",
+    version,
+  );
+  const search = useList<Person[]>(
+    clean(query)
+      ? "/api/users/search?q=" + encodeURIComponent(clean(query))
+      : "",
+    version,
+    300,
+  );
+  const friends = data?.friends ?? [],
+    incoming = data?.incomingRequests ?? [],
+    sent = data?.outgoingRequests ?? [];
+  const matches = friends.filter((p) =>
+    [p.username, p.name].some((s) => s?.toLowerCase().includes(clean(filter))),
+  );
+  const refresh = () => setVersion((v) => v + 1);
+  useEffect(() => {
+    window.addEventListener("friends-updated", refresh);
+    return () => window.removeEventListener("friends-updated", refresh);
   }, []);
-
   useEffect(() => {
-    fetchFriendships();
-  }, [fetchFriendships]);
-
-  useEffect(() => {
-    const update = () => void fetchFriendships();
-    window.addEventListener("friends-updated", update);
-    return () => window.removeEventListener("friends-updated", update);
-  }, [fetchFriendships]);
-  // Дебаунс-поиск с очисткой от @
-  useEffect(() => {
-    const clean = searchQuery.trim().replace(/^@+/, "");
-    if (!clean) {
-      setSearchResults([]);
-      setSearching(false);
-      return;
+    if (!menu) return;
+    function outside(e: Event) {
+      if (!(e.target instanceof Element && e.target.closest(".fr-more")))
+        setMenu("");
     }
-
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `/api/users/search?q=${encodeURIComponent(clean)}`,
-        );
-        if (res.ok) {
-          const list = await res.json();
-          setSearchResults(list);
-        } else {
-          setSearchResults([]);
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenu("");
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
+  async function change(
+    p: Person,
+    action: "accept" | "request" | "delete",
+    relation: Relation,
+  ) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const deleting = action === "delete";
+      const response = await fetch(
+        "/api/friendships" +
+          (deleting
+            ? `?userId=${encodeURIComponent(p.id)}&relation=${relation}`
+            : ""),
+        {
+          method: deleting ? "DELETE" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: deleting
+            ? undefined
+            : JSON.stringify({ targetUserId: p.id, action }),
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      if (!response.ok) {
+        if (response.status === 409) {
+          refresh();
+          setError("Статус изменился. Список обновляется.");
+          return;
         }
-      } catch (err) {
-        console.error(err);
-        setSearchResults([]);
-      } finally {
-        setSearching(false);
+        throw Error();
       }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  const handleAccept = async (userId: string) => {
-    setActionLoadingId(userId);
-    try {
-      const res = await fetch("/api/friendships", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetUserId: userId, action: "accept" }),
-      });
-      if (res.ok) {
-        setSearchResults((prev) =>
-          prev.map((u) =>
-            u.id === userId ? { ...u, friendshipStatus: "friends" } : u,
-          ),
-        );
-        window.dispatchEvent(new Event("notifications-updated"));
-        fetchFriendships();
-      }
-    } catch (err) {
-      console.error(err);
+      if (remove) dialog.current?.close();
+      window.dispatchEvent(new Event("notifications-updated"));
+      window.dispatchEvent(new Event("friends-updated"));
+    } catch {
+      setError("Не удалось обновить список. Повторите попытку.");
     } finally {
-      setActionLoadingId(null);
+      lock.current = false;
+      setBusy(false);
     }
-  };
-
-  const handleRemove = async (userId: string) => {
-    setActionLoadingId(userId);
-    try {
-      const res = await fetch(`/api/friendships?userId=${userId}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setSearchResults((prev) =>
-          prev.map((u) =>
-            u.id === userId ? { ...u, friendshipStatus: "none" } : u,
-          ),
-        );
-        window.dispatchEvent(new Event("notifications-updated"));
-        fetchFriendships();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleSendRequest = async (userId: string) => {
-    setActionLoadingId(userId);
-    try {
-      const res = await fetch("/api/friendships", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetUserId: userId, action: "request" }),
-      });
-      if (res.ok) {
-        setSearchResults((prev) =>
-          prev.map((u) =>
-            u.id === userId ? { ...u, friendshipStatus: "pending_sent" } : u,
-          ),
-        );
-        window.dispatchEvent(new Event("notifications-updated"));
-        fetchFriendships();
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const cleanQuery = searchQuery.trim().replace(/^@+/, "");
-
+  }
+  function row(p: Person, status: Relation = "none", overview = false) {
+    let controls: ReactNode;
+    if (status === "friends")
+      controls = overview ? (
+        <div className="fr-more">
+          <button
+            aria-expanded={menu === p.id}
+            aria-label={`Действия с @${p.username}`}
+            onClick={() => setMenu(menu === p.id ? "" : p.id)}
+          >
+            •••
+          </button>
+          {menu === p.id && (
+            <button
+              className="fr-pop"
+              onClick={() => {
+                setMenu("");
+                setRemove(p);
+                setError("");
+                dialog.current?.showModal();
+              }}
+            >
+              Удалить из друзей
+            </button>
+          )}
+        </div>
+      ) : (
+        <small>В друзьях</small>
+      );
+    else if (status === "pending_sent")
+      controls = (
+        <button onClick={() => void change(p, "delete", status)}>
+          Отменить заявку
+        </button>
+      );
+    else if (status === "pending_received")
+      controls = (
+        <>
+          <button
+            className="fr-main"
+            onClick={() => void change(p, "accept", status)}
+          >
+            Принять
+          </button>
+          <button onClick={() => void change(p, "delete", status)}>
+            Отклонить
+          </button>
+        </>
+      );
+    else
+      controls = (
+        <button
+          className="fr-main"
+          onClick={() => void change(p, "request", status)}
+        >
+          Добавить
+        </button>
+      );
+    return (
+      <div key={p.id} className="fr-row">
+        <Profile person={p} />
+        <fieldset disabled={busy}>{controls}</fieldset>
+      </div>
+    );
+  }
+  const tabs = ["Обзор", "Заявки", "Отправленные"];
+  const list = tab === 1 ? incoming : sent;
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100 pb-20">
-      <div className="border-b border-neutral-800 bg-neutral-900/40 backdrop-blur-md sticky top-0 z-20">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-              <span>👥 Мои друзья</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                {friends.length}
-              </span>
-            </h1>
-            <p className="text-xs text-neutral-400 mt-0.5">
-              Следите за активностью друзей и делитесь оценками
-            </p>
-          </div>
-        </div>
+    <div className="friends-page">
+      <div className="fr-top">
+        <h1>Друзья</h1>
+        <button
+          className="fr-main"
+          onClick={() => {
+            setError("");
+            dialog.current?.showModal();
+            dialog.current?.querySelector("input")?.focus();
+          }}
+        >
+          <Icon name="add" />
+          Найти друзей
+        </button>
       </div>
-
-      <div className="max-w-5xl mx-auto px-4 py-8 space-y-10">
-        {/* Поиск пользователей */}
-        <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-xl">
-          <h2 className="text-sm font-bold text-white mb-2 flex items-center gap-2">
-            <span>🔍 Найти пользователей</span>
-          </h2>
-          <div className="relative">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Введите имя или @username..."
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-rose-500 transition-colors"
-            />
-            {searching && (
-              <div className="absolute right-3 top-3 w-4 h-4 border-2 border-neutral-600 border-t-white rounded-full animate-spin" />
-            )}
-          </div>
-
-          {/* Результаты поиска */}
-          {cleanQuery.length > 0 &&
-            !searching &&
-            searchResults.length === 0 && (
-              <div className="mt-3 p-4 text-center border border-neutral-800 rounded-2xl bg-neutral-950 text-xs text-neutral-400">
-                Пользователь «{searchQuery}» не найден
-              </div>
-            )}
-
-          {searchResults.length > 0 && (
-            <div className="mt-3 divide-y divide-neutral-800 border border-neutral-800 rounded-2xl bg-neutral-950 overflow-hidden">
-              {searchResults.map((u) => {
-                const isBusy = actionLoadingId === u.id;
-                const status = u.friendshipStatus || "none";
-
-                return (
-                  <div
-                    key={u.id}
-                    className="p-3 flex items-center justify-between gap-3"
-                  >
-                    <Link
-                      href={`/u/${u.username}`}
-                      className="flex items-center gap-3 group min-w-0"
-                    >
-                      <CosmeticAvatar
-                        userId={u.id}
-                        name={u.name || u.username}
-                        src={u.avatarUrl}
-                        size={32}
-                      />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-white group-hover:text-rose-400 transition-colors truncate">
-                          <AccountName userId={u.id}>
-                            {u.name || u.username}
-                          </AccountName>
-                        </p>
-                        <p className="text-[11px] text-neutral-500 truncate">
-                          @{u.username}
-                        </p>
-                      </div>
-                    </Link>
-
-                    <div>
-                      {status === "friends" ? (
-                        <span className="text-[11px] text-neutral-400 font-medium px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 inline-block">
-                          ✓ В друзьях
-                        </span>
-                      ) : status === "pending_sent" ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleRemove(u.id)}
-                          className="px-3 py-1.5 bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-rose-500/10 hover:text-rose-300 hover:border-rose-500/30 rounded-xl text-xs font-medium transition-colors"
-                        >
-                          {isBusy ? "..." : "⏳ Отправлено (отменить)"}
-                        </button>
-                      ) : status === "pending_received" ? (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleAccept(u.id)}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-colors"
-                        >
-                          {isBusy ? "..." : "Принять"}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleSendRequest(u.id)}
-                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-medium transition-colors"
-                        >
-                          {isBusy ? "..." : "+ Добавить"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Входящие заявки */}
-        {incoming.length > 0 && (
-          <div className="bg-neutral-900/60 border border-neutral-800 rounded-3xl p-5 sm:p-6 shadow-xl">
-            <h2 className="text-sm font-bold text-white mb-4 flex items-center gap-2">
-              <span>📩 Входящие заявки</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 font-bold">
-                {incoming.length}
-              </span>
+      <nav aria-label="Разделы друзей">
+        {tabs.map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={i === tab}
+            onClick={() => {
+              setTab(i);
+              setMenu("");
+              setError("");
+            }}
+          >
+            {name}
+            {i === 1 && incoming.length > 0 && <sup>{incoming.length}</sup>}
+          </button>
+        ))}
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      {loadError ? (
+        <button onClick={refresh}>{loadError} · Повторить</button>
+      ) : !data ? (
+        <p>Загрузка…</p>
+      ) : tab === 0 ? (
+        <div className="fr-grid">
+          <aside className="fr-panel">
+            <h2>
+              Мои друзья <sup>{friends.length}</sup>
             </h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {incoming.map((req) => (
-                <div
-                  key={req.friendshipId}
-                  className="p-3.5 bg-neutral-950 border border-neutral-800 rounded-2xl flex items-center justify-between gap-3"
-                >
-                  <Link
-                    href={`/u/${req.user.username}`}
-                    className="flex items-center gap-3 min-w-0"
-                  >
-                    <CosmeticAvatar
-                      userId={req.user.id}
-                      name={req.user.name || req.user.username}
-                      src={req.user.avatarUrl}
-                      size={36}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">
-                        <AccountName userId={req.user.id}>
-                          {req.user.name || req.user.username}
-                        </AccountName>
-                      </p>
-                      <p className="text-[10px] text-neutral-500 truncate">
-                        @{req.user.username}
-                      </p>
-                    </div>
-                  </Link>
-
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleAccept(req.user.id)}
-                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      Принять
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemove(req.user.id)}
-                      className="px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-400 hover:text-white rounded-lg text-xs transition-colors"
-                    >
-                      Отклонить
-                    </button>
-                  </div>
-                </div>
-              ))}
+            <Search
+              label="Поиск среди друзей"
+              value={filter}
+              change={setFilter}
+            />
+            <div className="fr-list">
+              {matches.map((p) => row(p, "friends", true))}
             </div>
-          </div>
-        )}
-
-        {/* Список текущих друзей */}
-        <div>
-          <h2 className="text-base font-bold text-white mb-4 flex items-center gap-2">
-            <span>Ваши друзья</span>
-            <span className="text-xs font-normal text-neutral-500">
-              ({friends.length})
-            </span>
-          </h2>
-
-          {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 animate-pulse">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-20 bg-neutral-900 border border-neutral-800 rounded-2xl"
-                />
-              ))}
-            </div>
-          ) : friends.length === 0 ? (
-            <div className="p-12 text-center bg-neutral-900/40 border border-neutral-800 rounded-3xl">
-              <span className="text-3xl block mb-2">👥</span>
-              <p className="text-sm font-semibold text-white mb-1">
-                Список друзей пуст
+            {!matches.length && (
+              <p>
+                {friends.length
+                  ? "Никого не нашли"
+                  : "Нажмите «Найти друзей», чтобы отправить первую заявку."}
               </p>
-              <p className="text-xs text-neutral-400 max-w-sm mx-auto">
-                Найдите пользователей в поиске выше или перейдите в их профили,
-                чтобы отправить заявку.
-              </p>
-            </div>
+            )}
+          </aside>
+          <Feed version={version} retry={refresh} />
+        </div>
+      ) : (
+        <section className="fr-panel">
+          {list.length ? (
+            list.map(({ user }) =>
+              row(user, tab === 1 ? "pending_received" : "pending_sent"),
+            )
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {friends.map((f) => (
-                <div
-                  key={f.id}
-                  className="p-4 bg-neutral-900/80 border border-neutral-800 rounded-2xl flex items-center justify-between gap-3 shadow-md hover:border-neutral-700 transition-colors"
+            <p>
+              {tab === 1 ? "Нет входящих заявок" : "Нет отправленных заявок"}
+            </p>
+          )}
+        </section>
+      )}
+      <dialog
+        ref={dialog}
+        aria-labelledby="fr-title"
+        onClose={() => {
+          setRemove(null);
+          setQuery("");
+          setError("");
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+      >
+        <div className="fr-modal">
+          <div className="fr-top">
+            <h2 id="fr-title">
+              {remove ? "Удалить из друзей?" : "Найти друзей"}
+            </h2>
+            <button
+              aria-label="Закрыть"
+              onClick={() => dialog.current?.close()}
+            >
+              ✕
+            </button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {remove ? (
+            <>
+              <Profile person={remove} />
+              <fieldset disabled={busy}>
+                <button onClick={() => dialog.current?.close()}>Отмена</button>
+                <button
+                  onClick={() => void change(remove, "delete", "friends")}
                 >
-                  <Link
-                    href={`/u/${f.username}`}
-                    className="flex items-center gap-3 min-w-0 group"
-                  >
-                    <CosmeticAvatar
-                      userId={f.id}
-                      name={f.name || f.username}
-                      src={f.avatarUrl}
-                      size={40}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-white group-hover:text-rose-400 transition-colors truncate">
-                        <AccountName userId={f.id}>
-                          {f.name || f.username}
-                        </AccountName>
-                      </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
-                        @{f.username}
-                      </p>
-                    </div>
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        confirm(`Удалить ${f.name || f.username} из друзей?`)
-                      ) {
-                        handleRemove(f.id);
-                      }
-                    }}
-                    className="text-neutral-500 hover:text-rose-400 p-1.5 rounded-lg text-xs transition-colors"
-                    title="Удалить из друзей"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-            </div>
+                  Удалить
+                </button>
+              </fieldset>
+            </>
+          ) : (
+            <>
+              <Search
+                label="Введите имя или @username..."
+                value={query}
+                change={setQuery}
+              />
+              {clean(query) &&
+                (search.error ? (
+                  <button onClick={refresh}>{search.error} · Повторить</button>
+                ) : !search.data ? (
+                  <p>Поиск…</p>
+                ) : search.data.length ? (
+                  search.data.map((p) => row(p, p.friendshipStatus))
+                ) : (
+                  <p>Никого не нашли</p>
+                ))}
+            </>
           )}
         </div>
-      </div>
+      </dialog>
     </div>
   );
 }

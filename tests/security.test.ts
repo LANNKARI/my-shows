@@ -595,6 +595,16 @@ test('friend activity uses catalog totals and excludes progress for another show
   const response = await other.request('/api/friends/activity'); assert.equal(response.status, 200);
   const activity = (await response.json()).find((entry: { title: { id: number } }) => entry.title.id === f.show.id);
   assert.ok(activity); assert.equal(activity.progress.watched, 1); assert.equal(activity.progress.total, 10);
+  assert.equal(activity.inLibrary, false);
+  const plan = {showId:f.show.id,status:'planned',onlyIfMissing:true};
+  assert.equal((await other.request('/api/user-shows','POST',plan)).status,200);
+  assert.equal((await prisma.userShow.findUniqueOrThrow({where:{userId_showId:{userId:bob.id,showId:f.show.id}}})).status,'planned');
+  const refreshed=await (await other.request('/api/friends/activity')).json();
+  assert.equal(refreshed.find((a:{title:{id:number}})=>a.title.id===f.show.id).inLibrary,true);
+  assert.equal((await owner.request('/api/user-shows','POST',plan)).status,200);
+  assert.equal((await prisma.userShow.findUniqueOrThrow({where:{id:f.entry.id}})).status,'watching');
+  assert.equal((await owner.request('/api/friendships?relation=pending_sent&userId='+bob.id,'DELETE')).status,409);
+  assert.equal((await prisma.friendship.findFirstOrThrow()).status,'accepted');
 });
 
 test('profile, achievements and leaderboard agree without counting films or foreign episodes as series', async () => {

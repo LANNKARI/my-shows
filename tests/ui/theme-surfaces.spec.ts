@@ -50,11 +50,11 @@ for (const item of COSMETICS.filter(
     const bg = await page.evaluate(
       () => getComputedStyle(document.body).backgroundColor,
     );
-    const input = page.getByPlaceholder("Введите имя или @username...");
+    const input = page.getByPlaceholder("Поиск среди друзей");
     await expect(input).toHaveCSS("background-color", bg);
-    await expect(page.locator("main .min-h-screen")).toHaveCSS(
+    await expect(page.locator(".friends-page")).toHaveCSS(
       "background-color",
-      bg,
+      "rgba(0, 0, 0, 0)",
     );
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute(

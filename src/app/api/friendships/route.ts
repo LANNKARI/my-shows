@@ -186,8 +186,16 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Пользователь не найден' }, { status: 404 });
     }
 
-    await prisma.friendship.deleteMany({
+    const expected = searchParams.get('relation');
+    if (expected !== null && !['pending_sent', 'pending_received', 'friends'].includes(expected)) {
+      return NextResponse.json({ error: 'Неизвестный статус заявки' }, { status: 400 });
+    }
+    // A cancellation from a stale tab must not delete an accepted friendship.
+    const removed = await prisma.friendship.deleteMany({
       where: {
+        ...(expected === 'pending_sent' ? {status:'pending',requesterId:currentUserId}
+          : expected === 'pending_received' ? {status:'pending',addresseeId:currentUserId}
+          : expected === 'friends' ? {status:'accepted'} : {}),
         OR: [
           { requesterId: currentUserId, addresseeId: targetUser.id },
           { requesterId: targetUser.id, addresseeId: currentUserId },
@@ -195,6 +203,7 @@ export async function DELETE(request: NextRequest) {
       },
     });
 
+    if (expected && !removed.count) return NextResponse.json({error:'Статус заявки изменился. Обновите список.'},{status:409});
     return NextResponse.json({ success: true, status: 'none' });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';

@@ -41,7 +41,13 @@ export async function GET() {
             select: { id: true, username: true, name: true, avatarUrl: true },
           },
           show: {
-            select: { id: true, name: true, posterUrl: true, kind: true },
+            select: {
+              id: true,
+              name: true,
+              posterUrl: true,
+              kind: true,
+              year: true,
+            },
           },
         },
       },
@@ -50,27 +56,48 @@ export async function GET() {
 
   // Группируем по (user + show)
   const seen = new Set<string>();
-  const activity = [];
-
-  for (const p of progresses) {
-    if (p.episode.showId !== p.userShow.showId) continue;
-    const key = `${p.userShow.userId}-${p.userShow.showId}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-
-    // Считаем прогресс
-    const [watchedCount, totalCount] = await Promise.all([
-      prisma.episodeProgress.count({
-        where: {
-          userShowId: p.userShow.id,
-          watched: true,
-          episode: { showId: p.userShow.showId },
-        },
-      }),
-      prisma.episode.count({ where: { showId: p.userShow.showId } }),
-    ]);
-
-    activity.push({
+  const latest = progresses
+    .filter((p) => {
+      if (p.episode.showId !== p.userShow.showId) return false;
+      const key = `${p.userShow.userId}-${p.userShow.showId}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 15);
+  if (!latest.length) return NextResponse.json([]);
+  const showIds = latest.map((p) => p.userShow.showId);
+  // Batch totals and viewer membership without exposing either user's library.
+  const [watched, totals, library] = await Promise.all([
+    prisma.episodeProgress.groupBy({
+      by: ["userShowId"],
+      where: {
+        watched: true,
+        OR: latest.map(({ userShow }) => ({
+          userShowId: userShow.id,
+          episode: { showId: userShow.showId },
+        })),
+      },
+      _count: true,
+    }),
+    prisma.episode.groupBy({
+      by: ["showId"],
+      where: { showId: { in: showIds } },
+      _count: true,
+    }),
+    prisma.userShow.findMany({
+      where: { userId: me.id, showId: { in: showIds } },
+      select: { showId: true },
+    }),
+  ]);
+  const owned = new Set(library.map((row) => row.showId));
+  const activity = latest.map((p) => {
+    const watchedCount =
+      watched.find((row) => row.userShowId === p.userShow.id)?._count ?? 0;
+    const totalCount =
+      totals.find((row) => row.showId === p.userShow.showId)?._count ?? 0;
+    return {
+      inLibrary: owned.has(p.userShow.showId),
       user: p.userShow.user,
       title: p.userShow.show,
       episode: {
@@ -88,10 +115,9 @@ export async function GET() {
             ? 1
             : Math.max(totalCount, p.userShow.totalEpisodes),
       },
-    });
-
-    if (activity.length >= 15) break;
-  }
-
-  return NextResponse.json(activity);
+    };
+  });
+  return NextResponse.json(activity, {
+    headers: { "Cache-Control": "private, no-store" },
+  });
 }

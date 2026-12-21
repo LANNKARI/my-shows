@@ -1,0 +1,445 @@
+.friends-page {
+  max-width: 1024px;
+  margin: 12px auto 64px;
+  color: var(--text);
+  font-size: 15px;
+  --fr-soft: color-mix(in srgb, var(--accent) 12%, var(--bg-2));
+}
+.friends-page
+  :where(
+    .fr-top,
+    nav,
+    button,
+    fieldset,
+    .fr-row,
+    .fr-person,
+    .fr-input,
+    .fr-by,
+    .fr-progress,
+    .fr-square,
+    h2
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.friends-page :is(.fr-top, .fr-row, .fr-by) {
+  justify-content: space-between;
+}
+.friends-page h1 {
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.friends-page h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 16px;
+}
+.friends-page button,
+.fr-square {
+  background: var(--bg-3);
+  color: var(--text);
+  border-radius: 12px;
+  min-height: 40px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: center;
+}
+.friends-page button:hover,
+.friends-page .fr-square:hover {
+  filter: brightness(1.12);
+}
+.friends-page button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.friends-page .fr-main {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.friends-page nav {
+  gap: 28px;
+  border-bottom: 1px solid var(--border);
+  margin: 22px 0 24px;
+}
+.friends-page nav button {
+  background: none;
+  color: var(--text-dim);
+  border-radius: 0;
+  padding: 10px 0 14px;
+  border-bottom: 3px solid transparent;
+}
+.friends-page nav button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.friends-page sup {
+  top: 0;
+  background: var(--fr-soft);
+  color: var(--accent);
+  padding: 4px 8px;
+  line-height: 1;
+  border-radius: 20px;
+  font-size: 12px;
+}
+.fr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 344px;
+  gap: 24px;
+  align-items: start;
+}
+.fr-panel,
+.friends-page dialog {
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--bg-2) 85%, var(--hero)),
+    color-mix(in srgb, var(--bg-2) 94%, transparent)
+  );
+  border: 1px solid var(--border);
+  border-radius: 21px;
+  box-shadow: var(--shadow);
+  padding: 22px;
+}
+.fr-grid aside {
+  grid-area: 1/2;
+  min-width: 0;
+}
+.fr-input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 12px;
+  color: var(--text-dim);
+}
+.fr-input:focus-within {
+  border-color: var(--accent);
+}
+.fr-input input {
+  flex: 1;
+  background: var(--bg);
+  color: var(--text);
+  min-width: 0;
+  font-size: 14px;
+  height: 42px;
+  outline: none;
+}
+.fr-input input::placeholder {
+  color: var(--text-dim);
+}
+.fr-row {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.fr-row:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+.fr-row:first-child:not(.fr-list *) {
+  padding-top: 0;
+}
+.fr-person {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.fr-person > :last-child {
+  min-width: 0;
+}
+.fr-person:hover,
+.fr-feed h3 a:hover,
+.fr-feed h2 svg,
+.fr-progress b {
+  color: var(--accent);
+}
+.fr-person small {
+  display: block;
+  color: var(--text-dim);
+  margin-top: 3px;
+}
+.friends-page fieldset {
+  flex: none;
+}
+.fr-more {
+  position: relative;
+}
+.friends-page .fr-more > button:first-child {
+  background: none;
+  color: var(--text-dim);
+  padding: 8px 10px;
+  letter-spacing: 2px;
+}
+.friends-page .fr-pop {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 100%;
+  background: var(--bg-2);
+  color: var(--danger);
+  border: 1px solid var(--border);
+  width: max-content;
+  box-shadow: var(--shadow);
+}
+.fr-feed {
+  min-width: 0;
+}
+.fr-feed article {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  position: relative;
+  margin-bottom: 14px;
+  padding: 18px;
+}
+.fr-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 94px;
+  aspect-ratio: 2/3;
+  background: var(--bg-3);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.fr-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.fr-detail {
+  flex: 1;
+  min-width: 0;
+}
+.fr-by {
+  font-size: 14px;
+}
+.fr-by time,
+.fr-progress,
+.fr-detail > span,
+.friends-page p {
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.fr-by time {
+  flex: none;
+  font-size: 12px;
+}
+.fr-feed h3 {
+  margin: 10px 0 2px;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  padding-right: 36px;
+}
+.fr-progress {
+  margin-top: 14px;
+  padding-right: 42px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.fr-progress progress {
+  width: min(130px, 46%);
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-3);
+  accent-color: var(--accent);
+}
+.fr-progress progress::-webkit-progress-bar {
+  background: var(--bg-3);
+}
+.fr-progress progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 6px;
+}
+.friends-page .fr-square {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  background: var(--fr-soft);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  width: 40px;
+  padding: 0;
+  height: 40px;
+}
+.friends-page p {
+  margin: 14px 0;
+}
+.friends-page [role="alert"] {
+  color: var(--danger);
+}
+.friends-page dialog {
+  color: var(--text);
+  margin: auto;
+  width: min(520px, 94vw);
+  max-height: 80dvh;
+  padding: 0;
+  background: var(--bg-2);
+}
+.friends-page dialog::backdrop {
+  background: #0009;
+  backdrop-filter: blur(5px);
+}
+body:has(.friends-page dialog[open]) {
+  overflow: hidden;
+}
+.fr-modal {
+  padding: 22px;
+}
+.fr-modal .fr-top {
+  margin-bottom: 16px;
+}
+.fr-modal .fr-top h2 {
+  margin: 0;
+}
+.fr-modal > fieldset {
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+.fr-modal > fieldset button:last-child {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+@media (max-width: 850px) {
+  .fr-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fr-grid aside {
+    order: 0;
+  }
+  .fr-list {
+    max-height: 300px;
+    overflow: auto;
+  }
+  .friends-page .fr-pop {
+    top: auto;
+    bottom: 0;
+    right: 38px;
+  }
+}
+@media (max-width: 600px) {
+  .friends-page nav {
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    border-radius: 12px 12px 0 0;
+    padding-inline: 8px;
+  }
+  .friends-page {
+    margin-top: 0;
+  }
+  .friends-page h1 {
+    font-size: 26px;
+  }
+  .friends-page h2 {
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+  .friends-page button {
+    font-size: 13px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .friends-page nav {
+    margin: 15px 0;
+    gap: clamp(10px, 4vw, 20px);
+  }
+  .friends-page nav button {
+    font-size: clamp(11px, 3.35vw, 14px);
+    gap: 4px;
+  }
+  .friends-page sup {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  .fr-panel,
+  .fr-modal {
+    padding: 14px;
+  }
+  .fr-row {
+    padding: 12px 0;
+    flex-wrap: wrap;
+  }
+  .fr-row fieldset {
+    margin-left: auto;
+  }
+  .fr-list .fr-row {
+    flex-wrap: nowrap;
+  }
+  .fr-feed article {
+    padding: 12px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+  .fr-cover {
+    width: clamp(62px, 20vw, 82px);
+  }
+  .fr-feed h3 {
+    font-size: 17px;
+    margin-top: 8px;
+  }
+  .fr-by time {
+    font-size: 10px;
+  }
+  .fr-by {
+    font-size: 12px;
+  }
+  .fr-detail > span {
+    display: block;
+    font-size: 12px;
+    padding-right: 34px;
+  }
+  .fr-progress {
+    margin-top: 10px;
+    font-size: 11px;
+    gap: 6px;
+  }
+  .fr-progress progress {
+    width: min(70px, 35%);
+  }
+  .friends-page .fr-square {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    right: 10px;
+    bottom: 10px;
+  }
+  .fr-input input {
+    font-size: 16px;
+  }
+}
+.friends-page .fr-by {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.fr-by small {
+  display: inline;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: inherit;
+  font-weight: 400;
+}
+.fr-by .fr-person {
+  gap: 7px;
+}
+.fr-by time {
+  margin-left: auto;
+}
+.fr-detail > span {
+  display: block;
+  padding-right: 42px;
+}
+.fr-feed p[role="status"] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 360px) {
+  .fr-by small {
+    display: none;
+  }
+}
