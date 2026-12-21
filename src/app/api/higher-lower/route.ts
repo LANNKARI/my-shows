@@ -141,7 +141,9 @@ export async function POST(request: NextRequest) {
       state.round < 5
     ) {
       next = {
-        ...(await createDuel(day, state.round + 1, state.bank, state.usedIds)),
+        ...(state.upcoming ??
+          (await createDuel(day, state.round + 1, state.bank, state.usedIds))),
+        bank: state.bank,
         practice: state.practice,
       };
     } else if (body.action === "restart" && state.phase === "failed") {

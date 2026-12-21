@@ -275,7 +275,7 @@ test("quiz submits a server round instead of a user-selected target and recovers
         json: {
           roundId: "server-round",
           options: ["Верный фильм", "Другой фильм"],
-          backdropUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+          backdropUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
         },
       });
     return route.fulfill({ json: { popcorn: 100 } });
@@ -312,7 +312,7 @@ for (const correct of [true, false]) {
           json: {
             roundId: "color-round",
             options: [longTitle, "Ошибка"],
-            backdropUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+            backdropUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
           },
         });
       return route.fulfill({ json: { popcorn: 100 } });
@@ -334,7 +334,7 @@ for (const correct of [true, false]) {
     const fits = await green.evaluate((el) => el.scrollWidth <= el.clientWidth);
     expect(fits).toBe(true);
     await expect(page.getByRole("main")).toContainText(
-      "10 кадров в сутки",
+      "/ 10",
     );
   });
 }
@@ -349,7 +349,7 @@ for (const width of [320, 390, 1440]) {
     const movie = {
       id: 1,
       title,
-      posterUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+      posterUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==",
       rating: 7,
       year: "2020",
     };
@@ -370,7 +370,7 @@ for (const width of [320, 390, 1440]) {
       }),
     );
     await page.goto("/rewards/higher-lower");
-    await expect(page.getByRole("main")).toContainText("+1 🍿 · без лимита");
+    await expect(page.getByRole("main")).toContainText("+1 🍿 · Банк:");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

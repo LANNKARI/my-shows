@@ -10,6 +10,7 @@ export type DuelMovie = {
   year: string;
 };
 export type DuelState = {
+  upcoming?: DuelState;
   practice?: boolean;
   paidReward?: number;
   id: string;
@@ -35,6 +36,13 @@ type TmdbMovie = {
 export function publicDuel(state: DuelState, attempts: number) {
   return {
     roundId: state.id,
+    preview:
+      state.upcoming && ["question", "answered"].includes(state.phase)
+        ? [
+            state.upcoming.leftMovie.posterUrl,
+            state.upcoming.rightMovie.posterUrl,
+          ]
+        : undefined,
     practice: !!state.practice,
     reward: state.paidReward ?? 0,
     practiceAvailable: state.phase === "paid" || state.phase === "failed",
@@ -127,45 +135,51 @@ export async function createDuel(
         .map((m) => [m.id, m]),
     ).values(),
   ];
-  const unused = pool.filter((m) => !usedIds.includes(m.id));
-  const active = unused.length >= 2 ? unused : pool;
-  if (active.length < 2)
-    throw new Error("Не удалось подобрать пару фильмов. Попробуйте позже.");
-  const left = active[Math.floor(Math.random() * active.length)];
-  const candidates = active.filter((m) => m.id !== left.id);
-  const [min, max] =
-    round === 1
-      ? [1.3, 3]
-      : round === 3
-        ? [0.45, 0.95]
-        : round === 2
-          ? [10, 30]
-          : round === 4
-            ? [3, 8]
-            : [0.2, 0.45];
-  const value = (m: TmdbMovie) =>
-    round % 2 ? m.vote_average : Number(m.release_date.slice(0, 4));
-  const suited = candidates.filter((m) => {
-    const diff = Math.abs(value(m) - value(left));
-    return diff >= min && diff <= max;
-  });
-  const options = suited.length ? suited : candidates;
-  const right = options[Math.floor(Math.random() * options.length)];
-  const format = (m: TmdbMovie): DuelMovie => ({
-    id: m.id,
-    title: m.title,
-    posterUrl: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
-    rating: Number(m.vote_average.toFixed(1)),
-    year: m.release_date.slice(0, 4),
-  });
-  return {
-    id: randomUUID(),
-    day,
-    round,
-    bank,
-    phase: "question",
-    leftMovie: format(left),
-    rightMovie: format(right),
-    usedIds: [...usedIds, left.id, right.id],
-  };
+  return pickPair(round, usedIds);
+  function pickPair(round: number, usedIds: number[]): DuelState {
+    const unused = pool.filter((m) => !usedIds.includes(m.id));
+    const active = unused.length >= 2 ? unused : pool;
+    if (active.length < 2)
+      throw new Error("Не удалось подобрать пару фильмов. Попробуйте позже.");
+    const left = active[Math.floor(Math.random() * active.length)];
+    const candidates = active.filter((m) => m.id !== left.id);
+    const [min, max] =
+      round === 1
+        ? [1.3, 3]
+        : round === 3
+          ? [0.45, 0.95]
+          : round === 2
+            ? [10, 30]
+            : round === 4
+              ? [3, 8]
+              : [0.2, 0.45];
+    const value = (m: TmdbMovie) =>
+      round % 2 ? m.vote_average : Number(m.release_date.slice(0, 4));
+    const suited = candidates.filter((m) => {
+      const diff = Math.abs(value(m) - value(left));
+      return diff >= min && diff <= max;
+    });
+    const options = suited.length ? suited : candidates;
+    const right = options[Math.floor(Math.random() * options.length)];
+    const format = (m: TmdbMovie): DuelMovie => ({
+      id: m.id,
+      title: m.title,
+      posterUrl: `https://image.tmdb.org/t/p/w500${m.poster_path}`,
+      rating: Number(m.vote_average.toFixed(1)),
+      year: m.release_date.slice(0, 4),
+    });
+    return {
+      id: randomUUID(),
+      day,
+      round,
+      bank,
+      phase: "question",
+      leftMovie: format(left),
+      rightMovie: format(right),
+      usedIds: [...usedIds, left.id, right.id],
+      ...(round < 5 && unused.length >= 4
+        ? { upcoming: pickPair(round + 1, [...usedIds, left.id, right.id]) }
+        : {}),
+    };
+  }
 }

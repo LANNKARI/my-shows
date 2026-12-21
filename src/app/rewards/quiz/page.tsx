@@ -5,7 +5,13 @@ import { prepareImages } from "@/lib/prepare-images";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { privateFetch } from "@/lib/private-fetch";
-type Question = { roundId: string; options: string[]; backdropUrl: string };
+import { GameHeader, useGamePreview } from "../GameHeader";
+type Question = {
+  preview?: string;
+  roundId: string;
+  options: string[];
+  backdropUrl: string;
+};
 type Daily = {
   dailyLimit?: number;
   dailyUsed?: number;
@@ -29,6 +35,7 @@ export default function QuizPage() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState("");
+  useGamePreview(question?.preview);
   const pending = useRef(false);
   const imageLoad = useRef<AbortController | null>(null);
   useEffect(() => () => imageLoad.current?.abort(), []);
@@ -106,45 +113,19 @@ export default function QuizPage() {
     }
   }
   return (
-    <div className="max-w-2xl mx-auto py-8 space-y-5">
-      <Link href="/rewards" className="text-rose-400">
-        ← В центр наград
-      </Link>
-      <h1 className="text-2xl font-bold">Угадай фильм по кадру</h1>
-      <p className="text-sm text-neutral-400">
-        10 кадров в сутки · +{account?.premium.active ? 2 : 1} 🍿 за верный
-        ответ. Без аниме и повторов загаданных фильмов в течение 7 дней.
-      </p>
-      <div className="flex flex-wrap gap-3 text-sm text-neutral-300">
-        <span>
-          Показано: {daily.dailyUsed ?? 0} из {daily.dailyLimit ?? 10}
-        </span>
-        {daily.nextResetAt && (
-          <span>
-            До обновления:{" "}
-            {Math.floor(
-              Math.max(0, new Date(daily.nextResetAt).getTime() - clock) /
-                3600000,
-            )}{" "}
-            ч{" "}
-            {Math.floor(
-              Math.max(0, new Date(daily.nextResetAt).getTime() - clock) /
-                60000,
-            ) % 60}{" "}
-            мин · 00:00 UTC
-          </span>
-        )}
-      </div>
+    <div className="game-shell">
+      <GameHeader
+        title="Угадай фильм по кадру"
+        current={daily.dailyUsed ?? 0}
+        total={daily.dailyLimit ?? 10}
+        reward={`+${account?.premium.active ? 2 : 1} 🍿`}
+      />
       {limitReached && (
         <section className="card p-5 space-y-3" aria-label="Результаты дня">
           <h2 className="font-bold text-lg">На сегодня кадры закончились</h2>
           <p>
             Ответов: {daily.dailyAnswered ?? 0}. Начислено за викторину:{" "}
             {daily.dailyReward ?? 0} 🍿.
-          </p>
-          <p className="text-sm text-neutral-400">
-            Новая подборка — после обновления суток. Во второй мини-игре можно
-            продолжить играть.
           </p>
           <Link className="btn btn-secondary" href="/rewards/higher-lower">
             Больше или меньше →
@@ -157,7 +138,7 @@ export default function QuizPage() {
         </p>
       )}
       {question && (
-        <section className="card overflow-hidden">
+        <section className="game-card overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={question.backdropUrl}
@@ -165,8 +146,8 @@ export default function QuizPage() {
             alt="Кадр из фильма"
             className="w-full aspect-video object-cover"
           />
-          <div className="p-5 grid sm:grid-cols-2 gap-3">
-            {question.options.map((title) => (
+          <div className="game-options">
+            {question.options.map((title, index) => (
               <button
                 key={title}
                 disabled={busy || !!result}
@@ -182,12 +163,15 @@ export default function QuizPage() {
                 }
                 className="quiz-option"
               >
-                {result?.correctTitle === title
-                  ? "✓ "
-                  : result && selected === title
-                    ? "✕ "
-                    : ""}
-                {title}
+                <b aria-hidden="true">{"АБВГ"[index]}</b>
+                <span>
+                  {result?.correctTitle === title
+                    ? "✓ "
+                    : result && selected === title
+                      ? "✕ "
+                      : ""}
+                  {title}
+                </span>
               </button>
             ))}
           </div>
@@ -200,7 +184,7 @@ export default function QuizPage() {
             ? `Этот ответ уже учтён: ранее начислено ${result.originalReward ?? 0} 🍿. Повторного списания или начисления нет.`
             : result.isCorrect
               ? `Начислено +${result.reward} 🍿.`
-              : "За неверный ответ награда не начисляется."}
+              : ""}
           {result.streak ? ` Серия: ${result.streak}.` : ""}
         </p>
       )}
@@ -213,22 +197,31 @@ export default function QuizPage() {
           Повторить проверку ответа
         </button>
       )}
-      {(!limitReached ||
-        (daily.nextResetAt &&
-          new Date(daily.nextResetAt).getTime() <= clock)) && (
-        <button
-          disabled={busy}
-          className="btn btn-primary"
-          onClick={() => void load()}
-        >
-          {busy
-            ? "Загрузка…"
-            : result
-              ? "Следующий кадр"
-              : question
-                ? "Продолжить этот раунд"
-                : "Загрузить кадр"}
-        </button>
+      {(!question || result || limitReached) &&
+        (!limitReached ||
+          (daily.nextResetAt &&
+            new Date(daily.nextResetAt).getTime() <= clock)) && (
+          <button
+            disabled={busy}
+            className="btn btn-primary"
+            onClick={() => void load()}
+          >
+            {busy ? "Загрузка…" : result ? "Следующий кадр" : "Загрузить кадр"}
+          </button>
+        )}
+      {daily.nextResetAt && (
+        <p className="game-clock">
+          ◷ Обновление через{" "}
+          {Math.floor(
+            Math.max(0, new Date(daily.nextResetAt).getTime() - clock) /
+              3600000,
+          )}{" "}
+          ч{" "}
+          {Math.floor(
+            Math.max(0, new Date(daily.nextResetAt).getTime() - clock) / 60000,
+          ) % 60}{" "}
+          мин
+        </p>
       )}
     </div>
   );

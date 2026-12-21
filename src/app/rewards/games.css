@@ -1,0 +1,146 @@
+.game-shell {
+  max-width: 710px;
+  margin: auto;
+  padding: 28px 0 60px;
+  color: var(--text);
+}
+.game-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.game-line strong {
+  border-radius: 24px;
+  padding: 7px 12px;
+  font-size: 14px;
+  background: color-mix(in srgb, #ffa600 12%, var(--bg-2));
+  color: color-mix(in srgb, #ffae00 43%, var(--text));
+  border: 1px solid color-mix(in srgb, #ffa600 28%, transparent);
+}
+.game-line h1 {
+  font-size: clamp(20px, 4vw, 30px);
+  letter-spacing: -0.03em;
+  color: var(--text);
+  font-weight: 750;
+  margin: 20px 0 12px;
+}
+.game-line span {
+  white-space: nowrap;
+  font-size: 18px;
+}
+.game-line small,
+.game-clock {
+  color: var(--text-dim);
+}
+.game-clock {
+  text-align: center;
+  font-size: 14px;
+}
+.game-progress {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 18px;
+}
+.game-progress i {
+  height: 5px;
+  border-radius: 4px;
+  background: var(--border);
+  flex: 1;
+}
+.game-progress i[data-active="true"] {
+  background: var(--accent);
+}
+.game-card {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 12px 40px #0002;
+}
+.game-shell > .game-card ~ * {
+  margin-top: 16px;
+}
+.game-options,
+.game-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 17px;
+}
+.game-options .quiz-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.game-options .quiz-option:not(:disabled) {
+  background: var(--bg-3);
+  cursor: pointer;
+}
+.game-options .quiz-option:is(:hover, :focus-visible):enabled {
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
+  border-color: var(--accent);
+}
+.game-options b {
+  flex: none;
+  width: 32px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 9px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.game-pair {
+  padding-bottom: 0;
+  text-align: center;
+}
+.game-pair > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.game-pair img {
+  width: 100%;
+  max-width: 230px;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.game-pair h2 {
+  overflow-wrap: anywhere;
+  font-weight: bold;
+}
+.game-pair strong {
+  margin-top: auto;
+  color: var(--accent);
+  font-size: 22px;
+}
+@media (max-width: 600px) {
+  .game-options:not(.duel-actions) {
+    grid-template-columns: 1fr;
+  }
+  .game-options,
+  .game-pair {
+    padding: 10px;
+    gap: 9px;
+  }
+  .game-line,
+  .game-line strong {
+    font-size: 12px;
+  }
+  .game-line strong {
+    padding: 6px 8px;
+  }
+  .duel-actions .quiz-option {
+    gap: 5px;
+    font-size: 12px;
+    padding: 8px;
+  }
+}

@@ -6,6 +6,7 @@ import { prepareImages } from "@/lib/prepare-images";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 
+import { GameHeader, useGamePreview } from "../GameHeader";
 interface MovieData {
   id: number;
   title: string;
@@ -15,6 +16,7 @@ interface MovieData {
 }
 
 interface GameRoundData {
+  preview?: string[];
   reward?: number;
   practice?: boolean;
   practiceAvailable?: boolean;
@@ -51,6 +53,7 @@ async function prepareRoundImages(json: GameRoundData, signal?: AbortSignal) {
 export default function HigherLowerPage() {
   const { account } = useAccount();
   const [data, setData] = useState<GameRoundData | null>(null);
+  useGamePreview(data?.preview);
   const [loading, setLoading] = useState(true);
   const [currentRound, setCurrentRound] = useState(1);
   const [accumulatedBank, setAccumulatedBank] = useState(0);
@@ -118,7 +121,7 @@ export default function HigherLowerPage() {
       const json = await res.json();
       if (!res.ok)
         throw new Error(json.error || "Не удалось выполнить действие");
-      await prepareRoundImages(json);
+      if (json.phase === "question") await prepareRoundImages(json);
       applyRound(json);
       if (json.phase === "paid")
         window.dispatchEvent(new Event("popcorn-updated"));
@@ -184,14 +187,14 @@ export default function HigherLowerPage() {
         <div className="text-6xl animate-bounce">
           {cashoutDone ? "🏆" : "🛑"}
         </div>
-        <h1 className="text-2xl font-black text-white">
+        <h1 className="text-2xl font-black">
           {cashoutDone ? "Отличный куш!" : "Игра на сегодня завершена"}
         </h1>
         <p className="text-xs text-neutral-400 leading-relaxed">
           {cashoutDone
             ? data?.practice
               ? "Тренировка завершена. Валюта не начисляется."
-              : `Начислено +${data?.reward ?? 0} 🍿 на баланс. Дневного лимита наград нет.`
+              : `Начислено +${data?.reward ?? 0} 🍿 на баланс.`
             : data?.message || "Вы исчерпали все 5 попыток на сегодня."}
         </p>
         {data?.practiceAvailable && (
@@ -219,237 +222,95 @@ export default function HigherLowerPage() {
   const { questionType, leftMovie, rightMovie } = data!;
 
   return (
-    <div className="max-w-5xl mx-auto py-6 px-4 space-y-6 pb-20">
-      {/* Аккуратная верхняя панель */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-neutral-900/40 p-3 rounded-2xl border border-neutral-800">
-        <Link
-          href="/rewards"
-          className="text-xs text-neutral-400 hover:text-white transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-900 border border-neutral-800 shrink-0"
-        >
-          <span>←</span>
-          <span>В центр наград</span>
-        </Link>
-
-        {/* Индикаторы раундов в один ряд без переноса */}
-        <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-          {[1, 2, 3, 4, 5].map((r) => (
-            <div
-              key={r}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border whitespace-nowrap transition-all ${
-                r === currentRound
-                  ? "bg-amber-500 text-black border-amber-400 shadow-md shadow-amber-500/20"
-                  : r < currentRound
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                    : "bg-neutral-950 text-neutral-500 border-neutral-800"
-              }`}
-            >
-              Раунд {r} <span className="opacity-80">(+{rewardFactor} 🍿)</span>
+    <div className="game-shell">
+      <GameHeader
+        title={
+          questionType === "rating"
+            ? "Рейтинг фильма справа"
+            : "Когда вышел фильм справа?"
+        }
+        current={currentRound}
+        total={5}
+        reward={
+          data.practice
+            ? "Тренировка"
+            : `+${rewardFactor} 🍿 · Банк: ${displayedBank} 🍿`
+        }
+      />
+      <div className="game-card">
+        <div className="game-pair">
+          {[leftMovie, rightMovie].map((movie, i) => (
+            <div key={i}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                key={movie.posterUrl}
+                src={tmdbImageUrl(movie.posterUrl)}
+                alt={movie.title}
+              />
+              <h2>{movie.title}</h2>
+              <strong>
+                {i && !hasAnswered
+                  ? "?"
+                  : questionType === "rating"
+                    ? `★ ${movie.rating}`
+                    : movie.year}
+              </strong>
             </div>
           ))}
         </div>
-
-        {/* Счётчики попыток и банка */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-neutral-300 bg-neutral-900 border border-neutral-800 px-3 py-1.5 rounded-xl whitespace-nowrap">
-            +{rewardFactor} 🍿 · без лимита
-          </span>
-          <span className="text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-3 py-1.5 rounded-xl whitespace-nowrap">
-            Банк: <strong>{displayedBank} 🍿</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* Заголовок раунда */}
-      <div className="text-center space-y-1">
-        <h2 className="text-xl sm:text-2xl font-black text-white flex items-center justify-center gap-2">
-          <span>{questionType === "rating" ? "⭐" : "📅"}</span>
-          <span>
-            {questionType === "rating"
-              ? "У какого фильма рейтинг выше?"
-              : "Какой фильм вышел позже (новее)?"}
-          </span>
-        </h2>
-        <p className="text-xs text-neutral-400">
-          Сравните правый фильм с левым: его показатель больше или меньше?
-        </p>
-      </div>
-
-      {/* Карточки дуэли */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch max-w-4xl mx-auto">
-        {/* ЛЕВЫЙ ФИЛЬМ */}
-        <div className="min-w-0 bg-neutral-900/90 border border-neutral-800 rounded-3xl p-6 flex flex-col justify-between items-center text-center shadow-xl">
-          <div className="aspect-[2/3] w-52 rounded-2xl overflow-hidden shadow-2xl border border-neutral-800 mb-4 bg-neutral-950">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={leftMovie.posterUrl}
-              src={tmdbImageUrl(leftMovie.posterUrl)}
-              alt={leftMovie.title}
-              className="w-full h-full object-cover"
-            />
+        {!hasAnswered ? (
+          <div className="game-options duel-actions">
+            <button
+              className="quiz-option"
+              disabled={submitting}
+              onClick={() => handleChoice("higher")}
+            >
+              <b>▲</b> {questionType === "rating" ? "ВЫШЕ" : "ПОЗЖЕ"}
+            </button>
+            <button
+              className="quiz-option"
+              disabled={submitting}
+              onClick={() => handleChoice("lower")}
+            >
+              <b>▼</b> {questionType === "rating" ? "НИЖЕ" : "РАНЬШЕ"}
+            </button>
           </div>
-
-          <div className="space-y-1 w-full">
-            <h3 className="text-sm font-bold text-white whitespace-normal break-words">
-              {leftMovie.title}
-            </h3>
-            <span className="text-xs text-neutral-400 block">
-              {leftMovie.year} год
-            </span>
-
-            <div className="pt-2">
-              <span className="inline-block px-4 py-1.5 bg-neutral-950 border border-neutral-800 rounded-xl text-base font-black text-amber-400 shadow-inner">
-                {questionType === "rating"
-                  ? `★ ${leftMovie.rating}`
-                  : `${leftMovie.year} г.`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ПРАВЫЙ ФИЛЬМ */}
-        <div className="min-w-0 bg-neutral-900/90 border border-neutral-800 rounded-3xl p-6 flex flex-col justify-between items-center text-center shadow-xl">
-          <div className="aspect-[2/3] w-52 rounded-2xl overflow-hidden shadow-2xl border border-neutral-800 mb-4 bg-neutral-950 relative">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={rightMovie.posterUrl}
-              src={tmdbImageUrl(rightMovie.posterUrl)}
-              alt={rightMovie.title}
-              className="w-full h-full object-cover"
-            />
-            {!hasAnswered && (
-              <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center">
-                <span className="text-4xl font-black text-white/80 animate-pulse">
-                  ?
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-3 w-full">
-            <div>
-              <h3 className="text-sm font-bold text-white whitespace-normal break-words">
-                {rightMovie.title}
-              </h3>
-              {hasAnswered ? (
-                <span className="text-xs text-neutral-400 block">
-                  {rightMovie.year} год
-                </span>
+        ) : (
+          <div className="text-center p-4 space-y-3">
+            <p role="status">{isCorrect ? "Верно!" : "Ошибка! Банк сгорел."}</p>
+            <div className="flex flex-wrap gap-3 justify-center">
+              {isCorrect ? (
+                <>
+                  <button
+                    className="btn btn-primary"
+                    disabled={submitting}
+                    onClick={handleNextRound}
+                  >
+                    Продолжить → Раунд {currentRound + 1}
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    disabled={submitting}
+                    onClick={handleCashout}
+                  >
+                    {data.practice
+                      ? "Завершить"
+                      : `💰 Забрать ${displayedBank} 🍿 и завершить`}
+                  </button>
+                </>
               ) : (
-                <span className="text-xs text-neutral-500 block">
-                  Показатель скрыт
-                </span>
+                <button
+                  className="btn btn-primary"
+                  disabled={submitting}
+                  onClick={handleRestart}
+                >
+                  Попробовать снова
+                </button>
               )}
             </div>
-
-            {!hasAnswered ? (
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleChoice("higher")}
-                  className="py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-2xl transition-all shadow-lg shadow-emerald-600/20 hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <span>▲</span>
-                  <span>{questionType === "rating" ? "ВЫШЕ" : "ПОЗЖЕ"}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => handleChoice("lower")}
-                  className="py-3 px-4 bg-rose-600 hover:bg-rose-500 text-white font-black text-xs rounded-2xl transition-all shadow-lg shadow-rose-600/20 hover:scale-[1.02] cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <span>▼</span>
-                  <span>{questionType === "rating" ? "НИЖЕ" : "РАНЬШЕ"}</span>
-                </button>
-              </div>
-            ) : (
-              <div className="pt-1">
-                <span
-                  className={`inline-block px-4 py-1.5 rounded-xl text-base font-black border shadow-inner ${
-                    isCorrect
-                      ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
-                      : "bg-rose-500/20 border-rose-500/40 text-rose-300"
-                  }`}
-                >
-                  {questionType === "rating"
-                    ? `★ ${rightMovie.rating}`
-                    : `${rightMovie.year} г.`}
-                </span>
-              </div>
-            )}
           </div>
-        </div>
+        )}
       </div>
-
-      {/* Панель результатов */}
-      {hasAnswered && (
-        <div
-          className={`max-w-4xl mx-auto p-6 rounded-3xl border text-center space-y-4 shadow-2xl transition-all ${
-            isCorrect
-              ? "bg-emerald-950/40 border-emerald-500/30 text-emerald-200"
-              : "bg-rose-950/40 border-rose-500/30 text-rose-200"
-          }`}
-        >
-          <div>
-            <h3 className="text-lg font-black">
-              {isCorrect
-                ? `🎉 Точно! +1 🍿 в банк (Всего: ${displayedBank} 🍿)`
-                : "💥 Ошибка! Накопленный банк сгорел."}
-            </h3>
-            <p className="text-xs text-neutral-400 mt-1">
-              {isCorrect
-                ? currentRound === 5
-                  ? "Вы прошли все 5 раундов! Награда зачислена на ваш баланс."
-                  : "Продолжайте игру ради большего куша или заберите банк прямо сейчас!"
-                : "Можно сразу начать новую игру. Число попыток не ограничено."}
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-            {isCorrect && currentRound < 5 && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleNextRound}
-                  disabled={submitting}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white text-black font-black text-xs hover:bg-neutral-200 transition-all shadow-lg cursor-pointer"
-                >
-                  Продолжить → Раунд {currentRound + 1}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleCashout}
-                  disabled={submitting}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
-                >
-                  💰 Забрать {displayedBank} 🍿 и завершить
-                </button>
-              </>
-            )}
-
-            {!isCorrect && (
-              <button
-                type="button"
-                onClick={handleRestart}
-                disabled={submitting}
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white text-black font-bold text-xs hover:bg-neutral-200 transition-all cursor-pointer shadow-lg"
-              >
-                🔄 Попробовать снова
-              </button>
-            )}
-
-            {isCorrect && currentRound === 5 ? (
-              <Link
-                href="/rewards"
-                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs transition-all shadow-lg shadow-amber-500/20"
-              >
-                ← Вернуться в центр наград
-              </Link>
-            ) : null}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

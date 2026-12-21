@@ -41,9 +41,12 @@ test('quiz keeps the previous frame and answers until the next frame is ready', 
   await page.route('**/api/popcorn*', route => {
     if (route.request().method() === 'POST') { answers++; return route.fulfill({ json: { isCorrect: true, correctTitle: 'Ответ 1', reward: 1, dailyUsed: 1 } }); }
     if (!route.request().url().includes('get-quiz')) return route.fulfill({ json: {} });
-    calls++; return route.fulfill({ json: { roundId: `quiz-${calls}`, backdropUrl: poster(calls), options: [`Ответ ${calls}`, `Другой ${calls}`], dailyUsed: calls, dailyLimit: 10 } });
+    calls++; return route.fulfill({ json: { preview: poster(calls+1), roundId: `quiz-${calls}`, backdropUrl: poster(calls), options: [`Ответ ${calls}`, `Другой ${calls}`], dailyUsed: calls, dailyLimit: 10 } });
   });
-  await page.goto('/rewards/quiz'); await page.getByRole('button', { name: 'Ответ 1', exact: true }).click();
+  const preload = page.waitForRequest('**/sync-image-2.png');
+  await page.goto('/rewards/quiz'); await preload; expect(calls).toBe(1);
+  await expect(page.getByText('Продолжить этот раунд')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Ответ 1', exact: true }).click();
   await page.getByRole('button', { name: 'Следующий кадр' }).click();
   await expect(page.getByRole('button', { name: '✓ Ответ 1', exact: true })).toBeDisabled();
   await expect(page.getByRole('img', { name: 'Кадр из фильма' })).toHaveAttribute('src', poster(1));
@@ -57,12 +60,14 @@ test('quiz keeps the previous frame and answers until the next frame is ready', 
 test('higher-lower changes the whole pair only after both posters are ready', async ({ page }) => {
   await base(page); const release = await images(page, [3, 4]); let nextCalls = 0;
   await page.route('**/api/higher-lower', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ json: round(1) });
+    if (route.request().method() === 'GET') return route.fulfill({ json: {...round(1),preview:[poster(3),poster(4)]} });
     const action = route.request().postDataJSON().action;
     if (action === 'next') { nextCalls++; return route.fulfill({ json: round(2) }); }
     return route.fulfill({ json: round(1, 'answered') });
   });
-  await page.goto('/rewards/higher-lower'); await page.getByRole('button', { name: '▲ ВЫШЕ' }).click();
+  const preload = page.waitForRequest('**/sync-image-4.png');
+  await page.goto('/rewards/higher-lower'); await preload; expect(nextCalls).toBe(0);
+  await page.getByRole('button', { name: '▲ ВЫШЕ' }).click();
   const next = page.getByRole('button', { name: /Продолжить → Раунд 2/ }); await next.click();
   await expect(next).toBeDisabled(); await release(3);
   await expect(page.getByRole('heading', { name: 'Фильм 1', exact: true })).toBeVisible();

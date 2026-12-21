@@ -120,8 +120,8 @@ test("quiz shows the exhausted daily budget and reset time", async ({
   await expect(
     page.getByRole("region", { name: "Результаты дня" }),
   ).toContainText("Начислено за викторину: 7");
-  await expect(page.getByText("Показано: 10 из 10")).toBeVisible();
-  await expect(page.getByText(/00:00 UTC/)).toBeVisible();
+  await expect(page.getByText("10 / 10")).toBeVisible();
+  await expect(page.getByText(/Обновление через/)).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Загрузить кадр" }),
   ).toHaveCount(0);

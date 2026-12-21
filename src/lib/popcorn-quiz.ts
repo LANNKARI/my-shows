@@ -11,7 +11,11 @@ import {
 } from "./popcorn-economy";
 import { gameMoviePool, movieTitleKey, movieImageKey } from "./game-movies";
 export const QUIZ_DAILY_LIMIT = 10;
+type Candidate = { id: number; title: string; backdrop_path: string };
+const frame = (movie: Candidate) =>
+  `https://image.tmdb.org/t/p/w780${movie.backdrop_path}`;
 type Question = {
+  queue?: Candidate[];
   targetId: number;
   correctTitle: string;
   options: string[];
@@ -21,6 +25,7 @@ const publicQuestion = (row: { id: string; data: Prisma.JsonValue }) => {
   const data = row.data as unknown as Question;
   return {
     roundId: row.id,
+    preview: data.queue?.[0] ? frame(data.queue[0]) : undefined,
     backdropUrl: data.backdropUrl,
     options: data.options,
     limitReached: false,
@@ -69,30 +74,36 @@ export async function getQuiz(
 ) {
   const db = options.db ?? prisma;
   const now = new Date();
-  const status = await quizStatus(userId, db, now);
-  const open = await db.popcornQuizRound.findFirst({
-    where: openWhere(userId, now),
-    orderBy: { createdAt: "desc" },
-  });
-  if (open && status.dailyUsed <= QUIZ_DAILY_LIMIT)
-    return { ...publicQuestion(open), ...status };
+  const [status, last] = await Promise.all([
+    quizStatus(userId, db, now),
+    db.popcornQuizRound.findFirst({
+      where: { userId, createdAt: { gte: economyDay(now) } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  if (last && !last.answered && status.dailyUsed <= QUIZ_DAILY_LIMIT)
+    return { ...publicQuestion(last), ...status };
   if (status.dailyUsed >= QUIZ_DAILY_LIMIT)
     return { ...status, limitReached: true };
-  const seen = await seenMovies(userId, db, now);
-  let pool;
-  try {
-    pool = await gameMoviePool({
-      ...options,
-      excluded: new Set(seen.map((row) => Number(row.targetId))),
-      minimum: 12,
-      now,
-    });
-  } catch {
-    throw new CalendarError(
-      503,
-      "Не удалось подобрать новые кадры без повторов. Попробуйте позже.",
-    );
-  }
+  // Only a committed round counts. Keep upcoming candidates private in its JSON.
+  const queue = (last?.data as unknown as Question | undefined)?.queue;
+  let pool: Candidate[];
+  if (queue && queue.length >= 4) pool = queue;
+  else
+    try {
+      const seen = await seenMovies(userId, db, now);
+      pool = await gameMoviePool({
+        ...options,
+        excluded: new Set(seen.map((row) => Number(row.targetId))),
+        minimum: 12,
+        now,
+      });
+    } catch {
+      throw new CalendarError(
+        503,
+        "Не удалось подобрать новые кадры без повторов. Попробуйте позже.",
+      );
+    }
   return db.$transaction(
     async (tx) => {
       // User row lock serializes new rounds across tabs and parallel GETs.
@@ -119,23 +130,30 @@ export async function getQuiz(
             row.image ? [movieImageKey(row.image)] : [],
           ),
         );
-      const candidates = pool.filter(
-        (movie) =>
-          !ids.has(movie.id) &&
-          !titles.has(movieTitleKey(movie.title)) &&
-          !images.has(movieImageKey(movie.backdrop_path)),
-      );
+      const candidates = pool.filter((movie) => {
+        const image = movieImageKey(movie.backdrop_path);
+        if (
+          ids.has(movie.id) ||
+          titles.has(movieTitleKey(movie.title)) ||
+          images.has(image)
+        )
+          return false;
+        images.add(image);
+        return true;
+      });
       if (candidates.length < 4)
         throw new CalendarError(
           503,
           "Новые кадры пока недоступны. Попробуйте позже — повторные фильмы не выдаются.",
         );
-      for (let i = candidates.length - 1; i > 0; i--) {
-        const j = randomInt(i + 1);
+      // Keep the previewed target first. Shuffle the remaining choices each time.
+      const fixed = pool === queue ? 1 : 0;
+      for (let i = candidates.length - 1; i > fixed; i--) {
+        const j = randomInt(fixed, i + 1);
         [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
       }
       const target = candidates[0],
-        choices = candidates.slice(0, 4).map((m) => m.title);
+        choices = [target, ...candidates.slice(-3)].map((m) => m.title);
       for (let i = choices.length - 1; i > 0; i--) {
         const j = randomInt(i + 1);
         [choices[i], choices[j]] = [choices[j], choices[i]];
@@ -144,7 +162,18 @@ export async function getQuiz(
         targetId: target.id,
         correctTitle: target.title,
         options: choices,
-        backdropUrl: `https://image.tmdb.org/t/p/w1280${target.backdrop_path}`,
+        backdropUrl: frame(target),
+        ...(latest.dailyUsed + 1 < QUIZ_DAILY_LIMIT && candidates.length >= 5
+          ? {
+              queue: candidates
+                .slice(1, QUIZ_DAILY_LIMIT - latest.dailyUsed + 3)
+                .map(({ id, title, backdrop_path }) => ({
+                  id,
+                  title,
+                  backdrop_path,
+                })),
+            }
+          : {}),
       };
       const row = await tx.popcornQuizRound.create({
         data: { userId, data: data as unknown as Prisma.InputJsonValue },

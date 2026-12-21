@@ -323,6 +323,20 @@ test('a correct answer is validated by the server and cannot be replayed', async
   assert.equal((await other.request('/api/higher-lower', 'POST', { action: 'cashout', roundId: result.roundId })).status, 409);
 });
 
+test('duel preview carries only posters and does not advance or inflate the bank', async () => {
+  const game = state(1, 'answered', 1);
+  game.upcoming = state(2);
+  await seedDuel(game);
+  const preview = await (await owner.request('/api/higher-lower')).json();
+  assert.deepEqual(preview.preview, ['/left.jpg', '/right.jpg']);
+  assert.equal('upcoming' in preview, false);
+  assert.equal(preview.roundId, game.id);
+  const next = await (await owner.request('/api/higher-lower', 'POST', { action: 'next', roundId: game.id })).json();
+  assert.equal(next.roundId, game.upcoming.id);
+  assert.equal(next.bank, 1);
+  assert.equal('year' in next.rightMovie, false);
+});
+
 test('parallel cashouts pay the stored bank exactly once and ignore client amounts', async () => {
   const game = state(2, 'answered', 3); await seedDuel(game);
   const responses = await Promise.all(Array.from({ length: 5 }, () => owner.request('/api/higher-lower', 'POST', { action: 'cashout', roundId: game.id, currentBank: 999999 })));
@@ -2063,6 +2077,11 @@ test("quiz creation serializes parallel tabs and excludes weekly movies, aliases
     where: { id: current.id },
     data: { answered: true },
   });
+  const queued = await getQuiz(record.id, { db: prisma, apiKey: "fixture", fetcher: async () => { throw Error("offline"); } });
+  assert.ok("preview" in rounds[0] && rounds[0].preview && "backdropUrl" in queued);
+  assert.equal(queued.backdropUrl, rounds[0].preview);
+  assert.equal("queue" in queued, false);
+  await prisma.popcornQuizRound.update({ where: { id: queued.roundId }, data: { answered: true, data: {} } });
   await assert.rejects(
     getQuiz(record.id, {
       db: prisma,
@@ -2073,7 +2092,7 @@ test("quiz creation serializes parallel tabs and excludes weekly movies, aliases
   );
   assert.equal(
     await prisma.popcornQuizRound.count({ where: { userId: record.id } }),
-    2,
+    3,
   );
 });
 

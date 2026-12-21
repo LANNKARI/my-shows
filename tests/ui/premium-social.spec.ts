@@ -332,7 +332,7 @@ test("Premium game labels show doubled rewards and the cashout amount follows su
   const state = await setup(page);
   await page.goto("/rewards/quiz");
   await expect(
-    page.getByText(/10 кадров в сутки · \+2 🍿 за верный ответ/),
+    page.locator(".game-line strong").filter({hasText:"+2 🍿"}),
   ).toBeVisible();
   await page.goto("/rewards/higher-lower");
   await expect(
