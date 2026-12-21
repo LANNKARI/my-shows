@@ -1,6 +1,31 @@
 export type DigitalPremiere = { id: number; kind: "movie" | "series"; title: string; date: string; country: string | null; platform: string | null; imageUrl: string };
 type ReleaseCountry = { iso_3166_1?: string; release_dates?: { type?: number; release_date?: string }[] };
-type Movie = { id: number; title?: string; name?: string; adult?: boolean; backdrop_path?: string | null; poster_path?: string | null };
+type Translation = {
+  iso_639_1: string;
+  iso_3166_1: string;
+  data?: { title?: string; name?: string };
+};
+type Movie = { original_language?: string; original_title?: string; original_name?: string; translations?: { translations?: Translation[] }; id: number; title?: string; name?: string; adult?: boolean; backdrop_path?: string | null; poster_path?: string | null };
+// TMDB may silently substitute the original title even for language=ru-RU.
+// Prefer explicit locales, including regional translations with non-empty titles.
+export function digitalTitle(details: Movie, item: Movie) {
+  const translations = details.translations?.translations ?? [];
+  const originalLanguage = details.original_language || item.original_language;
+  const original = (details.original_title || details.original_name || item.original_title || item.original_name)?.trim();
+  const localized = (details.title || details.name || item.title || item.name)?.trim();
+  function translated(language: string, region: string) {
+    const matches = translations.filter(t => t.iso_639_1 === language);
+    const title = (t: Translation) => (t.data?.title || t.data?.name)?.trim();
+    return matches.filter(t => t.iso_3166_1 === region).map(title).find(Boolean)
+      || matches.map(title).find(Boolean);
+  }
+  const russian = translated("ru", "RU");
+  if (russian) return russian;
+  if (originalLanguage === "ru" && (original || localized)) return (original || localized)!;
+  // A partial response may lack translations, but still have a localized Russian title.
+  if (localized && localized !== original && /[А-Яа-яЁё]/.test(localized)) return localized;
+  return translated("en", "US") || (originalLanguage === "en" && (original || localized)) || "Без названия";
+}
 type MovieDetails = Movie & { origin_country?: string[]; production_countries?: { iso_3166_1?: string }[]; release_dates?: { results?: ReleaseCountry[] } };
 const excludedMovieCountries = new Set(["IN", "CN", "JP", "KR", "KP"]);
 export function excludedDigitalMovie(details: MovieDetails) {
@@ -64,19 +89,19 @@ export async function upcomingDigital(options: { apiKey?: string; fetcher?: type
     while (index < candidates.length && !budget.aborted) {
       const { item, kind } = candidates[index++];
       if (kind === "movie") {
-        const details = await request<MovieDetails>(`movie/${item.id}`, { append_to_response: "release_dates" });
+        const details = await request<MovieDetails>(`movie/${item.id}`, { append_to_response: "release_dates,translations" });
         if (!details) continue;
         verified++;
         // Production origin is independent of the country where the digital release happens.
         if (details.adult || excludedDigitalMovie(details) || !Array.isArray(details.release_dates?.results)) continue;
         const release = firstDigitalRelease(details.release_dates.results, today, until);
-        if (release) items.push({ id: item.id, kind, title: item.title || item.name || "Без названия", ...release, platform: null, imageUrl: image(item)! });
+        if (release) items.push({ id: item.id, kind, title: digitalTitle(details, item), ...release, platform: null, imageUrl: image(item)! });
       } else {
-        const details = await request<SeriesDetails>(`tv/${item.id}`);
+        const details = await request<SeriesDetails>(`tv/${item.id}`, { append_to_response: "translations" });
         if (!details) continue;
         verified++;
         const release = streamingSeries(details, today, until);
-        if (release && !details.adult) items.push({ id: item.id, kind, title: details.name || item.name || "Без названия", ...release, country: null, imageUrl: image(details) || image(item)! });
+        if (release && !details.adult) items.push({ id: item.id, kind, title: digitalTitle(details, item), ...release, country: null, imageUrl: image(details) || image(item)! });
       }
     }
   }));

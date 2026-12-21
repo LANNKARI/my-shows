@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {excludedDigitalMovie,firstDigitalRelease,streamingSeries,upcomingDigital} from '../src/lib/upcoming-digital';
+import {digitalTitle,excludedDigitalMovie,firstDigitalRelease,streamingSeries,upcomingDigital} from '../src/lib/upcoming-digital';
 const today='2026-11-04',until='2027-02-02';
 test('only the earliest global digital release counts, not later streaming or theatrical dates',()=>{
  assert.equal(firstDigitalRelease([{iso_3166_1:'US',release_dates:[{type:4,release_date:'2026-06-30T00:00:00Z'},{type:4,release_date:'2026-11-09T00:00:00Z'}]}],today,until),null);
@@ -54,4 +54,32 @@ test('movie origin exclusions include co-productions and animation, never the re
  };
  const result=await upcomingDigital({apiKey:'test',fetcher,now:new Date(today+'T12:00:00Z')});
  assert.deepEqual(result.items.map(item=>item.id),[6]);assert.equal(result.items[0].country,'JP');
+});
+
+test('all digital premieres use Russian then English, never the substituted foreign original', async () => {
+  const fetcher: typeof fetch = async input => {
+    const url = new URL(String(input));
+    const tv = url.pathname.includes('/tv');
+    const field = tv ? 'name' : 'title';
+    const original = tv ? 'ディズニー' : 'La vie';
+    const item = {id:tv?342075:42, [field]:original, ['original_'+field]:original, original_language:tv?'ja':'fr', backdrop_path:'/image.jpg'};
+    if (url.pathname.includes('discover')) return Response.json({results:[item]});
+    const languages = url.searchParams.get('append_to_response')?.split(',') ?? [];
+    const translations = [
+      {iso_639_1:'en',iso_3166_1:'GB',data:{[field]:'UK title'}},
+      {iso_639_1:'en',iso_3166_1:'US',data:{[field]:'English title'}},
+      {iso_639_1:'ru',iso_3166_1:'RU',data:{[field]:tv?'  ':'Жизнь'}},
+    ];
+    return Response.json({...item,translations:languages.includes('translations')?{translations}:null,
+      first_air_date:'2026-11-12', networks:[{name:'Disney+'}],
+      release_dates:{results:[{iso_3166_1:'US',release_dates:[{type:4,release_date:'2026-11-11'}]}]}});
+  };
+  const result=await upcomingDigital({apiKey:'fixture',fetcher,now:new Date(today)});
+  assert.deepEqual(result.items.map(item=>item.title),['Жизнь','English title']);
+});
+
+test('original English and Russian names remain available when translation fields are blank', () => {
+  assert.equal(digitalTitle({id:1,original_language:'en',original_name:'Arrival'},{id:1}),'Arrival');
+  assert.equal(digitalTitle({id:2,original_language:'ru',original_title:'Брат'},{id:2}),'Брат');
+  assert.equal(digitalTitle({id:3,original_language:'fr',original_name:'Le film',name:'Le film'},{id:3}),'Без названия');
 });
