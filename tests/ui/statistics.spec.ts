@@ -64,8 +64,8 @@ for (const width of [320, 390, 1440])
     await expect(
       page.getByRole("heading", { name: "Календарь активности" }),
     ).toBeVisible();
-    const heat = page.getByRole("button", { name: /фильмов, .*серий,/ });
-    await expect(heat).toHaveCount(365);
+    const heat = page.locator("button[data-level]");
+    await expect(heat).toHaveCount(width <= 700 ? 30 : 365);
     await heat.last().focus();
     await page.keyboard.press("Enter");
     await expect(
@@ -84,7 +84,7 @@ for (const width of [320, 390, 1440])
         .getByRole("group", { name: "Группировка активности" })
         .getByRole("button", { name: "Дни", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
-    for (const theme of ["dark", "light", "autumn-2026", "obsidian"]) {
+    for (const theme of ["dark", "light", "autumn-2026", "obsidian", "doom"]) {
       await page.evaluate((t) => {
         document.documentElement.dataset.theme =
           t === "light" || t === "autumn-2026" ? "light" : "dark";
@@ -114,6 +114,7 @@ test("period selection sends browser timezone, replaces the report, and supports
   ).toBeVisible();
   for (const days of [90, 365, 30]) {
     await page
+      .getByRole("group", { name: "Период статистики" })
       .getByRole("button", { name: `${days} дней`, exact: true })
       .click();
     await expect
@@ -201,7 +202,9 @@ for (const width of [390, 1440])
     const heat = await page
       .getByRole("heading", { name: "Календарь активности" })
       .elementHandle();
-    const button = page.getByRole("button", { name: "90 дней", exact: true });
+    const button = page
+      .getByRole("group", { name: "Период статистики" })
+      .getByRole("button", { name: "90 дней", exact: true });
     await button.scrollIntoViewIfNeeded();
     const position = await page.evaluate(() => scrollY);
     await button.click();
@@ -247,7 +250,10 @@ test("a failed period request leaves the report in place and retries within rhyt
         )
       : route.fallback(),
   );
-  await page.getByRole("button", { name: "90 дней", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Период статистики" })
+    .getByRole("button", { name: "90 дней", exact: true })
+    .click();
   await expect(rhythm.getByRole("alert")).toContainText(
     "Не удалось обновить период",
   );
@@ -283,14 +289,76 @@ test("a slower earlier period response cannot replace the latest selected range"
     await gate;
     await route.fulfill({ json: statisticsFixture(90) }).catch(() => {});
   });
-  await page.getByRole("button", { name: "90 дней", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Период статистики" })
+    .getByRole("button", { name: "90 дней", exact: true })
+    .click();
   await expect.poll(() => requested).toBe(true);
-  await page.getByRole("button", { name: "365 дней", exact: true }).click();
+  await page
+    .getByRole("group", { name: "Период статистики" })
+    .getByRole("button", { name: "365 дней", exact: true })
+    .click();
   await expect(rhythm).toHaveAttribute("aria-busy", "false");
   await expect(rhythm).toContainText("дней из 365");
   release();
   await expect(
-    page.getByRole("button", { name: "365 дней", exact: true }),
+    page
+      .getByRole("group", { name: "Период статистики" })
+      .getByRole("button", { name: "365 дней", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(rhythm).toContainText("дней из 365");
 });
+
+for (const width of [320, 390, 1440])
+  test(`calendar switches locally and distinguishes counts at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const calls = await setup(page);
+    await page.goto("/statistics");
+    const calendar = page.getByRole("region", { name: "Календарь активности" });
+    const controls = calendar.getByRole("group", { name: "Период календаря" });
+    const cells = calendar.locator("button[data-level]");
+    await calendar.scrollIntoViewIfNeeded();
+    const initial = calls.length;
+    for (const n of [30, 90, 180, 365, 30]) {
+      const button = controls.getByRole("button", {
+        name: n + " дней",
+        exact: true,
+      });
+      await button.click();
+      await expect(cells).toHaveCount(n);
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(calendar).toContainText("из " + n + " ·");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      expect((await cells.last().boundingBox())!.width).toBeGreaterThanOrEqual(
+        17,
+      );
+      await expect(cells.last()).toHaveAttribute("data-bulk", "true");
+      if (n === 365 || n === 30)
+        await calendar.screenshot({
+          path: info.outputPath("calendar-" + n + ".png"),
+        });
+    }
+    expect(calls).toHaveLength(initial);
+    await expect(
+      page
+        .getByRole("group", { name: "Период статистики" })
+        .getByRole("button", { name: "30 дней" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const one = cells.filter({ hasText: /^1$/ }).first(),
+      five = cells.filter({ hasText: /^5$/ }).first();
+    await expect(one).toHaveAttribute("data-level", "1");
+    await expect(five).toHaveAttribute("data-level", "4");
+    expect(
+      await one.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ).not.toBe(
+      await five.evaluate((el) => getComputedStyle(el).backgroundColor),
+    );
+    await five.click();
+    await expect(five).toHaveAttribute("aria-pressed", "true");
+  });

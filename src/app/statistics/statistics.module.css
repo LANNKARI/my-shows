@@ -515,49 +515,187 @@
 }
 .heatCard {
   margin-bottom: 16px;
+  container-type: inline-size;
+  --empty: color-mix(in srgb, var(--accent) 8%, var(--bg-2));
+}
+.heatHeader,
+.heatLegend,
+.heatDetails,
+.heatLegend div,
+.heatLegend span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.heatHeader,
+.heatLegend {
+  justify-content: space-between;
+}
+.heatHeader small,
+.heatLegend,
+.heatDetails {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+.heatHeader .tabs button {
+  font-size: 13px;
+  min-height: 36px;
+  font-weight: 600;
+}
+.heatLayout {
+  --cell: clamp(17px, calc((100cqw - 35px) / var(--weeks) - 5px), 38px);
+  --step: calc(var(--cell) + 5px);
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  margin: 20px 0 16px;
+}
+.weekdayLabels,
+.heat {
+  display: grid;
+  grid-template-rows: repeat(7, var(--cell));
+  gap: 5px;
+}
+.weekdayLabels,
+.heatMonths {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.weekdayLabels {
+  align-items: center;
+  padding-top: 27px;
 }
 .heatScroll {
   overflow-x: auto;
-  padding: 4px 3px 7px;
-  margin-top: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  padding: 4px 4px 8px;
+  overscroll-behavior-x: contain;
+}
+.heatInner {
+  width: max-content;
+  margin: auto;
+}
+.heatMonths {
+  position: relative;
+  height: 23px;
+}
+.heatMonths span {
+  position: absolute;
+  top: 0;
 }
 .heat {
-  display: grid;
-  grid-template-rows: repeat(7, 12px);
   grid-auto-flow: column;
-  grid-auto-columns: 12px;
-  gap: 4px;
-  width: max-content;
+  grid-auto-columns: var(--cell);
 }
 .heat button {
-  background: var(--bg-3);
-  border-radius: 3px;
-  cursor: pointer;
-  min-width: 0;
   padding: 0;
+  min-width: 0;
+  cursor: pointer;
+  font-size: clamp(11px, calc(var(--cell) * 0.62), 15px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  border-radius: 4px;
 }
-.heat button[data-level="1"] {
-  background: color-mix(in srgb, var(--stat-cyan) 25%, var(--bg-3));
+.heat button[data-digits="2"] {
+  font-size: clamp(10px, calc(var(--cell) * 0.55), 14px);
 }
-.heat button[data-level="2"] {
-  background: color-mix(in srgb, var(--stat-cyan) 50%, var(--bg-3));
+.heat button[data-digits="3"] {
+  font-size: clamp(8px, calc(var(--cell) * 0.31), 12px);
+  letter-spacing: -0.05em;
 }
-.heat button[data-level="3"] {
-  background: color-mix(in srgb, var(--stat-cyan) 75%, var(--bg-3));
+.heat button[data-digits="4"] {
+  font-size: clamp(7px, calc(var(--cell) * 0.25), 11px);
+  letter-spacing: -0.08em;
 }
-.heat button[data-level="4"] {
-  background: var(--stat-cyan);
+.heatCard [data-level] {
+  color: #03251a;
+  background: var(--empty);
 }
-.heat button[data-bulk="true"] {
-  outline: 1px solid var(--gold);
+.heatCard [data-level="1"] {
+  background: #23756a;
+  color: white;
+}
+.heatCard [data-level="2"] {
+  background: #23b39a;
+}
+.heatCard [data-level="3"] {
+  background: #56edb7;
+}
+.heatCard [data-level="4"] {
+  background: #c5fc77;
+}
+.heatCard [data-level="5"] {
+  background: #ffdb77;
+}
+.heatCard [data-bulk="true"] {
+  box-shadow: 0 0 0 2px var(--stat-gold);
+}
+.heat button:is([aria-pressed="true"], :focus-visible, :hover) {
+  outline: 2px solid var(--text);
   outline-offset: 1px;
 }
-.heatKey {
-  display: inline-block;
-  width: 55px;
-  height: 9px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--bg-3), var(--stat-cyan));
+.heat button[data-bulk="true"][aria-pressed="true"] {
+  outline: 2px solid #03251a;
+  outline-offset: -2px;
+}
+.heatLegend span {
+  gap: 6px;
+  white-space: nowrap;
+}
+.heatLegend i {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+}
+.heatDetails {
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 13px;
+  padding: 14px 16px;
+  gap: 10px 20px;
+}
+.heatDetails b {
+  color: var(--accent);
+}
+.heatDetails strong {
+  margin-left: auto;
+  color: var(--text);
+}
+@container (max-width:700px) {
+  .heatLayout {
+    --cell: clamp(24px, calc((100cqw - 35px) / var(--weeks) - 5px), 38px);
+  }
+  .heatHeader .tabs {
+    width: 100%;
+  }
+  .heatHeader .tabs button {
+    flex: 1;
+    padding: 6px 0;
+    font-size: clamp(11px, 3.8cqw, 13px);
+  }
+  .heatLegend div {
+    gap: 10px;
+  }
+  .heatLegend span {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .heatLegend i {
+    width: 13px;
+    height: 13px;
+  }
+  .heatDetails {
+    padding: 12px;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .heatDetails b {
+    width: 100%;
+  }
 }
 .notice {
   background: color-mix(in srgb, var(--accent) 5%, var(--bg-2));
@@ -799,11 +937,6 @@
     grid-template-columns: minmax(75px, 1fr) minmax(40px, 2fr) 28px;
     gap: 8px;
   }
-  .heat {
-    grid-template-rows: repeat(7, 10px);
-    grid-auto-columns: 10px;
-    gap: 3px;
-  }
   .legend {
     font-size: 9px;
   }
@@ -899,53 +1032,6 @@
   display: block;
   border-radius: 5px 5px 0 0;
   background: var(--stat-cyan);
-}
-.heatLayout {
-  --heat-step: 16px;
-  display: grid;
-  grid-template-columns: 19px minmax(0, 1fr);
-  gap: 7px;
-  margin-top: 16px;
-}
-.heatLayout .heatScroll {
-  margin-top: 0;
-}
-.heatInner {
-  width: max-content;
-  padding-right: 17px;
-}
-.heatMonths {
-  position: relative;
-  height: 20px;
-  font-size: 9px;
-  color: var(--text-dim);
-}
-.heatMonths span {
-  position: absolute;
-  top: 0;
-}
-.weekdayLabels {
-  display: grid;
-  grid-template-rows: repeat(7, 12px);
-  gap: 4px;
-  margin-top: 24px;
-  font-size: 9px;
-  color: var(--text-dim);
-  line-height: 12px;
-}
-@media (max-width: 700px) {
-  .heatLayout {
-    --heat-step: 13px;
-  }
-  .weekdayLabels {
-    grid-template-rows: repeat(7, 10px);
-    gap: 3px;
-    line-height: 10px;
-    font-size: 8px;
-  }
-  .heatMonths {
-    font-size: 8px;
-  }
 }
 .periodStatus {
   min-height: 32px;

@@ -24,13 +24,14 @@ const time = (minutes: number | null) => {
     ? `${Math.floor(n / 60)} ч${n % 60 ? " " + (n % 60) + " мин" : ""}`
     : `${n} мин`;
 };
+const dayFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 const dateLabel = (date: string) =>
-  new Intl.DateTimeFormat("ru-RU", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(date + "T12:00:00Z"));
+  dayFormatter.format(new Date(date + "T12:00:00Z"));
 const colors = [
   "var(--stat-cyan)",
   "var(--stat-gold)",
@@ -808,104 +809,161 @@ function Trend({
     </>
   );
 }
-function Heatmap({ days }: { days: ActivityDay[] }) {
-  const [selected, setSelected] = useState<ActivityDay | null>(null);
+const heatLevels = ["0", "1", "2", "3–4", "5–9", "10+"];
+function heatLevel(count: number) {
+  return count < 3 ? count : count < 5 ? 3 : count < 10 ? 4 : 5;
+}
+const forms = new Intl.PluralRules("ru");
+function quantity(n: number, one: string, few: string, many: string) {
+  const form = forms.select(n);
+  return n + " " + (form === "one" ? one : form === "few" ? few : many);
+}
+const monthNames = [
+  "янв",
+  "фев",
+  "мар",
+  "апр",
+  "май",
+  "июн",
+  "июл",
+  "авг",
+  "сен",
+  "окт",
+  "ноя",
+  "дек",
+];
+function Heatmap({ days: year }: { days: ActivityDay[] }) {
+  // The full year is already included in every report. Keep this range local.
+  const [range, setRange] = useState(() =>
+    window.matchMedia("(max-width: 700px)").matches ? 30 : 365,
+  );
+  const [selectedDate, select] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const days = year.slice(-range);
+  const first = days[0].date;
+  const pad = (new Date(first + "T12:00:00Z").getUTCDay() + 6) % 7;
+  const weeks = Math.ceil((pad + days.length) / 7);
+  const active = days.filter((d) => d.count > 0);
+  const selected =
+    days.find((d) => d.date === selectedDate) ??
+    active.at(-1) ??
+    days[days.length - 1];
   useEffect(() => {
-    const e = ref.current;
-    if (e) e.scrollLeft = e.scrollWidth;
-  }, [days]);
-  const pad = (new Date(days[0].date + "T12:00:00Z").getUTCDay() + 6) % 7;
+    const el = ref.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [first]);
+  const months = days.flatMap((d, i) =>
+    i === 0 || d.date.endsWith("-01")
+      ? [
+          {
+            name: monthNames[Number(d.date.slice(5, 7)) - 1],
+            week: Math.floor((pad + i) / 7),
+          },
+        ]
+      : [],
+  );
+  if (months.length > 1 && months[1].week < 2) months.shift();
   return (
-    <section className={`${styles.card} ${styles.heatCard}`}>
-      <div className={styles.cardTitle}>
-        <h2>Календарь активности</h2>
-        <small>
-          {days.filter((d) => d.count > 0).length} активных дней за год
-        </small>
+    <section
+      className={`${styles.card} ${styles.heatCard}`}
+      aria-label="Календарь активности"
+    >
+      <div className={styles.heatHeader}>
+        <div>
+          <h2>Календарь активности</h2>
+          <small>
+            {quantity(
+              active.length,
+              "активный день",
+              "активных дня",
+              "активных дней",
+            )}{" "}
+            из {days.length} · Фильмы и серии
+          </small>
+        </div>
+        <div className={styles.tabs} role="group" aria-label="Период календаря">
+          {[30, 90, 180, 365].map((n) => (
+            <button
+              key={n}
+              aria-pressed={range === n}
+              onClick={() => {
+                setRange(n);
+                select("");
+              }}
+            >
+              {n} дней
+            </button>
+          ))}
+        </div>
       </div>
-      <p className={styles.hint}>
-        Количество фильмов и серий · последние 365 дней · массовые отметки
-        сохраняются
-      </p>
-      <div className={styles.heatLayout}>
+      <div
+        className={styles.heatLayout}
+        style={{ "--weeks": weeks } as CSSProperties}
+      >
         <div className={styles.weekdayLabels} aria-hidden="true">
-          {["Пн", "", "Ср", "", "Пт", "", "Вс"].map((d, i) => (
-            <span key={i}>{d}</span>
+          {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((day) => (
+            <span key={day}>{day}</span>
           ))}
         </div>
         <div className={styles.heatScroll} ref={ref}>
           <div className={styles.heatInner}>
             <div className={styles.heatMonths} aria-hidden="true">
-              {days.map((d, i) =>
-                d.date.endsWith("-01") ? (
-                  <span
-                    key={d.date}
-                    style={{
-                      left: `calc(${Math.floor((pad + i) / 7)} * var(--heat-step))`,
-                    }}
-                  >
-                    {
-                      [
-                        "янв",
-                        "фев",
-                        "мар",
-                        "апр",
-                        "май",
-                        "июн",
-                        "июл",
-                        "авг",
-                        "сен",
-                        "окт",
-                        "ноя",
-                        "дек",
-                      ][Number(d.date.slice(5, 7)) - 1]
-                    }
-                  </span>
-                ) : null,
-              )}
+              {months.map(({ name, week }) => (
+                <span
+                  key={week}
+                  style={{
+                    left: `min(calc(${week} * var(--step)), 100% - 23px)`,
+                  }}
+                >
+                  {name}
+                </span>
+              ))}
             </div>
             <div className={styles.heat}>
               {Array.from({ length: pad }, (_, i) => (
-                <span key={"pad" + i} />
+                <span key={i} />
               ))}
               {days.map((d) => (
                 <button
                   key={d.date}
-                  data-level={
-                    d.count === 0
-                      ? 0
-                      : d.count <= 2
-                        ? 1
-                        : d.count <= 5
-                          ? 2
-                          : d.count <= 10
-                            ? 3
-                            : 4
-                  }
+                  data-level={heatLevel(d.count)}
                   data-bulk={d.bulk}
-                  aria-label={`${dateLabel(d.date)}: ${d.movies} фильмов, ${d.episodes} серий, ${time(d.minutes)}${d.bulk ? ", массовые отметки" : ""}`}
-                  title={`${dateLabel(d.date)}: ${d.count} просмотров${d.bulk ? " · массовые отметки" : ""}`}
-                  onFocus={() => setSelected(d)}
-                  onMouseEnter={() => setSelected(d)}
-                  onClick={() => setSelected(d)}
-                />
+                  data-digits={String(d.count).length}
+                  aria-pressed={selected.date === d.date}
+                  aria-label={`${dateLabel(d.date)}: ${quantity(d.movies, "фильм", "фильма", "фильмов")}, ${quantity(d.episodes, "серия", "серии", "серий")}, ${time(d.minutes)}${d.bulk ? ", массовые отметки" : ""}`}
+                  title={`${dateLabel(d.date)}: ${quantity(d.count, "просмотр", "просмотра", "просмотров")}${d.bulk ? " · массовые отметки" : ""}`}
+                  onFocus={() => select(d.date)}
+                  onMouseEnter={() => select(d.date)}
+                  onClick={() => select(d.date)}
+                >
+                  {d.count || null}
+                </button>
               ))}
             </div>
           </div>
         </div>
       </div>
-      <div className={styles.legend}>
+      <div className={styles.heatLegend}>
+        <div>
+          {heatLevels.map((label, i) => (
+            <span key={label}>
+              <i data-level={i} />
+              {label}
+            </span>
+          ))}
+        </div>
         <span>
-          Меньше <i className={styles.heatKey} /> Больше
+          <i data-level="0" data-bulk="true" />
+          Свыше 15 ч
         </span>
-        <span>Золотая рамка — свыше 15 ч</span>
       </div>
-      <p className={styles.chartValue} aria-live="polite">
-        {selected
-          ? `${dateLabel(selected.date)}: ${selected.movies} фильмов, ${selected.episodes} серий · ${time(selected.minutes)}${selected.bulk ? " · массовые отметки" : ""}`
-          : "Выберите день, чтобы увидеть подробности."}
-      </p>
+      <div className={styles.heatDetails} aria-live="polite">
+        <b>{dateLabel(selected.date)}</b>
+        <span>{quantity(selected.movies, "фильм", "фильма", "фильмов")}</span>
+        <span>{quantity(selected.episodes, "серия", "серии", "серий")}</span>
+        <strong>{time(selected.minutes)}</strong>
+        {selected.bulk && <span>Массовые отметки</span>}
+      </div>
     </section>
   );
 }
