@@ -608,3 +608,4 @@
 .cx-theme-card{transition:border-color .2s,box-shadow .2s}
 .cx-theme-card:has(.cx-selected){border-color:color-mix(in srgb,var(--accent) 65%,var(--border));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 12%,transparent)}
 .cx-theme-card .cx-card-preview{border-bottom:1px solid var(--border)}
+.cx-theme-miniature[data-preview-theme="doom"]{--mini-bg:#0d3429;--mini-panel:#03130f;--mini-header:#041710;--mini-text:#ebfff7;--mini-muted:#adcac0;--mini-accent:#69eab1;--mini-hero:#144637;--mini-line:#f0d09355;background:radial-gradient(ellipse at 80% 10%,#197b56,transparent 70%),var(--mini-bg)}

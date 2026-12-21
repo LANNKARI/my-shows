@@ -434,6 +434,7 @@ model AuthRateLimit {
 
 
 model PromoCode {
+  itemId String?
   id Int @id @default(autoincrement())
   code String @unique @db.VarChar(64)
   reward Int

@@ -517,3 +517,15 @@ test('themes split into light and dark, and an insufficient balance still allows
   await expect(page.getByText('Не хватает 1 попкорна. Примерка бесплатна.')).toBeVisible();
   expect(api.calls).toHaveLength(0);
 });
+
+test('Doom preview points to promo redemption without offering free purchase',async({page})=>{
+  const api=await setup(page);
+  await page.goto('/cosmetics');
+  await page.getByRole('button',{name:'Темы',exact:true}).click();
+  await page.getByRole('button',{name:'Тёмные',exact:true}).click();
+  await card(page,'Доктор Дум').getByRole('button',{name:'Примерить',exact:true}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-site-theme','doom');
+  await expect(page.getByRole('link',{name:'Ввести промокод'})).toHaveAttribute('href','/rewards#promo-code');
+  await expect(page.getByRole('button',{name:'Применить тему'})).toHaveCount(0);
+  expect(api.calls).toHaveLength(0);
+});

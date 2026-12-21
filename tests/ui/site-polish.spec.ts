@@ -28,3 +28,29 @@ test('promo error preserves code and rapid submits send one activation',async({p
 test('settings offer a Russian file button and preserve native upload selection',async({page})=>{
  await setup(page);let uploaded=false;await page.route('**/api/upload',async route=>{uploaded=true;return route.fulfill({json:{url:'https://example.test/avatar.webp'}})});await page.goto('/settings');const button=page.getByRole('button',{name:'Выбрать изображение',exact:true});await expect(button).toBeVisible();const chooser=page.waitForEvent('filechooser');await button.click();await(await chooser).setFiles({name:'avatar.png',mimeType:'image/png',buffer:Buffer.from('image fixture')});await expect(page.getByText('avatar.png',{exact:true})).toBeVisible();await expect.poll(()=>uploaded).toBe(true);
 });
+
+for(const width of [390,1440]) test(`Doom promo unlocks a theme and restores it after reload at ${width}px`,async({page},info)=>{
+  await setup(page);
+  await page.setViewportSize({width,height:900});
+  let theme:string|null=null;
+  await page.route('**/api/site-theme',route=>route.fulfill({json:{theme}}));
+  await page.route('**/api/promo-codes/redeem',route=>route.fulfill({json:{success:true,itemId:'theme-doom',balance:100,amount:0}}));
+  await page.route('**/api/cosmetics',route=>{
+    expect(route.request().postDataJSON()).toEqual({action:'equip',itemId:'theme-doom'});
+    theme='theme-doom';
+    return route.fulfill({json:{success:true}});
+  });
+  await page.goto('/rewards#promo-code');
+  await page.locator('#promo-code').fill('DOOM2026');
+  await page.getByRole('button',{name:'Активировать',exact:true}).click();
+  await expect(page.locator('.promo-code-feedback')).toContainText('Доктор Дум');
+  await page.getByRole('button',{name:'Применить тему'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-site-theme','doom');
+  await page.reload();
+  await expect(page.locator('.rewards-page')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-site-theme','doom');
+  expect(await page.evaluate(()=>getComputedStyle(document.body,'::before').backgroundImage)).toContain('doom.svg');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:info.outputPath('doom.png')});
+});

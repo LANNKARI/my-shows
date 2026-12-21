@@ -1,3 +1,4 @@
+import { PROMO_ITEMS } from "@/lib/cosmetics";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { CalendarError } from "@/lib/calendar-server";
@@ -21,9 +22,17 @@ export async function redeemPromo(userId: string, input: unknown) {
     if (used) throw new CalendarError(409, "Вы уже активировали этот промокод.");
     const checkedAt = new Date();
     if (!promo.active || (promo.startsAt && promo.startsAt > checkedAt) || (promo.expiresAt && promo.expiresAt <= checkedAt) || (promo.maxActivations !== null && promo.redeemedCount >= promo.maxActivations)) throw new CalendarError(409, "Промокод не найден или недоступен.");
+    const item = PROMO_ITEMS.find(i => i.id === promo.itemId);
+    if (promo.itemId !== null) {
+      if (!item || promo.reward !== 0) throw new CalendarError(409, "Награда недоступна.");
+      const owned = await tx.cosmeticPurchase.findUnique({ where: { userId_itemId: { userId, itemId: item.id } } });
+      if (owned) throw new CalendarError(409, "Это оформление уже в вашей коллекции.");
+      await tx.cosmeticPurchase.create({ data: { userId, itemId: item.id, pricePaid: 0 } });
+    }
     if (wallet.popcorn > 2147483647 - promo.reward) throw new CalendarError(409, "Не удалось начислить награду: достигнут максимальный баланс.");
     await tx.promoRedemption.create({ data: { promoCodeId: promo.id, userId, amount: promo.reward } });
     await tx.promoCode.update({ where: { id: promo.id }, data: { redeemedCount: { increment: 1 } } });
+    if (item) return { success: true, itemId: item.id, amount: 0, balance: wallet.popcorn };
     await tx.popcornEntry.create({ data: { userId, eventKey: `promo:${promo.id}`, category: "promo", amount: promo.reward, reason: `Промокод ${code}`, day: economyDay(checkedAt) } });
     const updated = await tx.user.update({ where: { id: userId }, data: { popcorn: { increment: promo.reward } }, select: { popcorn: true } });
     return { success: true, amount: promo.reward, balance: updated.popcorn };

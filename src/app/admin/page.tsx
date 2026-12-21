@@ -1,4 +1,5 @@
 "use client";
+import { PROMO_ITEMS, cosmeticItem } from "@/lib/cosmetics";
 import RoleBadge, { hasRoleArtwork } from "@/components/RoleBadge";
 import PremiumBadge from "@/components/PremiumBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ type Row = {
   roles?: { role: Role; expiresAt: string | null }[];
   premiumPeriods?: { endsAt: string }[];
   code?: string;
+  itemId?: string | null;
   reward?: number;
   active?: boolean;
   redeemedCount?: number;
@@ -58,6 +60,7 @@ const permissions = {
   beta: "Тестовые функции",
 };
 export default function AdminPage() {
+  const [promoItem, setPromoItem] = useState("");
   const { account, loading } = useAccount();
   const [tab, setTab] = useState<keyof typeof labels>("users"),
     [query, setQuery] = useState(""),
@@ -418,7 +421,7 @@ export default function AdminPage() {
             void mutate({
               action: "promoCreate",
               code: f.get("code"),
-              reward: Number(f.get("reward")),
+              ...(promoItem ? { itemId: promoItem } : { reward: Number(f.get("reward")) }),
               maxActivations: f.get("limit") ? Number(f.get("limit")) : null,
               startsAt: f.get("start")
                 ? new Date(String(f.get("start"))).toISOString()
@@ -442,6 +445,13 @@ export default function AdminPage() {
               />
             </label>
             <label>
+              Награда
+              <select value={promoItem} onChange={event => setPromoItem(event.target.value)}>
+                <option value="">Попкорны</option>
+                {PROMO_ITEMS.map(item => <option key={item.id} value={item.id}>{item.kind === "theme" ? "Тема" : "Рамка"} «{item.name}»</option>)}
+              </select>
+            </label>
+            {!promoItem && <label>
               Награда, 🍿
               <input
                 name="reward"
@@ -450,7 +460,7 @@ export default function AdminPage() {
                 min={1}
                 max={1000000}
               />
-            </label>
+            </label>}
             <label>
               Лимит активаций
               <input
@@ -557,7 +567,7 @@ export default function AdminPage() {
               <>
                 <div className="account-line">
                   <h3>
-                    {row.code} · {row.reward} 🍿
+                    {row.code} · {row.itemId ? cosmeticItem(row.itemId)?.name ?? row.itemId : `${row.reward} 🍿`}
                   </h3>
                   <button
                     className="account-button"

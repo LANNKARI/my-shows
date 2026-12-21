@@ -1,3 +1,4 @@
+import { PROMO_ITEMS } from "@/lib/cosmetics";
 import { randomUUID } from "node:crypto";
 import { prisma } from "./prisma";
 import { CalendarError } from "./calendar-server";
@@ -114,7 +115,7 @@ export async function adminMutation(actorId: string, input: unknown) {
     roleRevoke: ["userId", "roleId"],
     premiumGrant: ["userId", "periods"],
     premiumRevoke: ["userId"],
-    promoCreate: ["code", "reward", "startsAt", "expiresAt", "maxActivations"],
+    promoCreate: ["itemId", "code", "reward", "startsAt", "expiresAt", "maxActivations"],
     promoToggle: ["promoId", "active"],
   };
   if (
@@ -215,9 +216,12 @@ export async function adminMutation(actorId: string, input: unknown) {
         }
       } else if (action === "promoCreate") {
         const code = text(b.code, 64).toUpperCase();
-        if (!/^[A-Z0-9_-]{3,64}$/.test(code))
+        if (!/^[A-Z0-9][A-Z0-9_-]{2,63}$/.test(code))
           bad("Код: 3–64 символа A–Z, 0–9, _ или -");
-        const reward = integer(b.reward, 1, 1000000),
+        const item = PROMO_ITEMS.find(i => i.id === b.itemId);
+        if (b.itemId !== undefined && (!item || b.reward !== undefined))
+          bad("Выберите одну доступную награду");
+        const reward = item ? 0 : integer(b.reward, 1, 1000000),
           startsAt = date(b.startsAt),
           expiresAt = date(b.expiresAt),
           maxActivations =
@@ -233,6 +237,7 @@ export async function adminMutation(actorId: string, input: unknown) {
           data: {
             code,
             reward,
+            itemId: item?.id,
             startsAt,
             expiresAt,
             maxActivations,

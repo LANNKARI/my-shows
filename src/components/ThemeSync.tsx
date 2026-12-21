@@ -21,7 +21,7 @@ export default function ThemeSync() {
   useEffect(() => {
     if (status === "loading") return;
     if (!userId) {
-      if (previousUser.current && ["autumn-2026","obsidian"].includes(currentTheme())) applyTheme("dark");
+      if (currentTheme() === "doom" || previousUser.current && ["autumn-2026","obsidian"].includes(currentTheme())) applyTheme("dark");
       previousUser.current = undefined;
       return;
     }
@@ -34,7 +34,7 @@ export default function ThemeSync() {
         if (!result || abort.signal.aborted || document.documentElement.dataset.themePreview || currentTheme() !== initial) return;
         const theme = themeForItem(result.theme);
         if (theme) applyTheme(theme);
-        else if (currentTheme() === "obsidian" || result.ownsAutumn === false && currentTheme() === "autumn-2026") applyTheme("dark");
+        else if (currentTheme() === "doom" || currentTheme() === "obsidian" || result.ownsAutumn === false && currentTheme() === "autumn-2026") applyTheme("dark");
       }).catch(() => { /* Keep the locally selected theme when offline. */ });
     return () => abort.abort();
   }, [userId, status, account?.premium.active]);

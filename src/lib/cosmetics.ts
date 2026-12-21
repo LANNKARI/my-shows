@@ -6,6 +6,7 @@ export type CosmeticItem = {
   price: number;
   description: string;
   tone?: "light" | "dark";
+  promoOnly?: boolean;
   premium?: boolean;
   roleId?: string;
   animated?: boolean;
@@ -13,6 +14,7 @@ export type CosmeticItem = {
 export const STANDARD_FRAME = "frame-standard",
   STANDARD_PROFILE = "profile-standard";
 export const COSMETICS: readonly CosmeticItem[] = [
+  { id: "theme-doom", kind: "theme", name: "Доктор Дум", price: 0, tone: "dark", promoOnly: true, description: "Изумрудный фон, стальная маска и золотые акценты. Открывается по промокоду навсегда." },
   { id: "theme-obsidian", kind: "theme", name: "Обсидиан", price: 0, tone: "dark", premium: true, description: "Глубокий графит и золотые акценты. Эксклюзив Premium." },
   { id: "frame-premium-orbit", kind: "frame", name: "Золотая орбита", price: 0, premium: true, animated: true, description: "Светящаяся точка плавно движется по золотому кольцу. Доступна с активным Premium." },
   { id: "frame-pioneer", kind: "frame", name: "Первопроходец", price: 0, roleId: "pioneer", description: "Памятная рамка для роли «Первопроходец»." },
@@ -87,6 +89,9 @@ export const COSMETICS: readonly CosmeticItem[] = [
     description: "Тёмный зал с мягкими красными акцентами.",
   },
 ];
+export const PROMO_ITEMS = COSMETICS.filter(item =>
+  (item.kind === "theme" || item.kind === "frame") && !item.roleId && !item.premium && (item.promoOnly || item.price > 0)
+);
 export const cosmeticItem = (id: unknown) =>
   typeof id === "string" ? COSMETICS.find((item) => item.id === id) : undefined;
 export const frameId = (id: unknown) =>

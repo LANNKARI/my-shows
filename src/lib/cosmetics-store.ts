@@ -126,6 +126,8 @@ export async function mutateCosmetics(userId: string, input: unknown) {
       const purchase = await tx.cosmeticPurchase.findUnique({
         where: { userId_itemId: { userId, itemId: item.id } },
       });
+      if (item.promoOnly && (!purchase || body.action === "purchase"))
+        throw new CosmeticError(403, "Тема доступна только по промокоду");
       if (item.premium || item.roleId) {
         const allowed = item.premium
           ? await premiumActive(userId, tx)

@@ -140,6 +140,8 @@ before(async () => {
   await prisma.$executeRawUnsafe('DROP TABLE "PromoCode"');
   const promoMigration=await readFile('prisma/migrations/20261104010000_promo_codes/migration.sql','utf8');
   await prisma.$transaction(async tx=>{for(const statement of promoMigration.split(';').map(s=>s.trim()).filter(Boolean))await tx.$executeRawUnsafe(statement);});
+  const cosmeticsPromoMigration = await readFile('prisma/migrations/20261221010000_cosmetic_promos/migration.sql','utf8');
+  for (const statement of cosmeticsPromoMigration.split(';').map(s=>s.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(statement);
   for(const table of ['PromoCode','PromoRedemption']) {
     const flags=await prisma.$queryRawUnsafe<{relrowsecurity:boolean}[]>('SELECT relrowsecurity FROM pg_class WHERE oid=$1::regclass',`"${table}"`);assert.equal(flags[0].relrowsecurity,true);
   }
@@ -2668,4 +2670,32 @@ test('title images: public metadata is bounded to a valid catalogue title and ne
  assert.equal((await guest.request('/api/shows/not-an-id/images')).status,400);
  assert.equal((await guest.request('/api/shows/0/images')).status,400);
  assert.equal((await guest.request('/api/shows/99999999/images')).status,404);
+});
+
+test('cosmetic promo grants permanent ownership once, preserves balance and rejects restricted gifts', async () => {
+  await prisma.siteOwner.upsert({where:{id:1},update:{userId:alice.id},create:{id:1,userId:alice.id}});
+  const {client,record} = await featureAccount();
+  const create = (code:string,itemId:string) => owner.request('/api/admin','POST',{
+    action:'promoCreate',requestKey:randomUUID(),code,itemId,maxActivations:null,startsAt:null,expiresAt:null
+  });
+  const equip = (itemId:string) => client.request('/api/cosmetics','POST',{action:'equip',itemId});
+  for(const item of ['frame-pioneer','theme-obsidian','theme-cosmos','frame-premium-orbit','fake'])
+    assert.equal((await create('INVALID',item)).status,400);
+  const itemId='theme-doom';
+  assert.equal((await equip(itemId)).status,403);
+  assert.equal((await client.request('/api/cosmetics','POST',{action:'purchase',expectedPrice:0,itemId})).status,403);
+  assert.equal((await create('DOOM2026',itemId)).status,200);
+  const responses=await Promise.all([redeem(client,' doom2026 '),redeem(client,'DOOM2026')]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await responses.find(r=>r.ok)!.json()).itemId,itemId);
+  assert.equal((await equip(itemId)).status,200);
+  assert.equal((await (await client.request('/api/site-theme')).json()).theme,itemId);
+  assert.equal((await create('GIFT2',itemId)).status,200);
+  assert.equal((await redeem(client,'GIFT2')).status,409);
+  assert.equal((await prisma.promoCode.findUniqueOrThrow({where:{code:'GIFT2'}})).redeemedCount,0);
+  assert.equal((await create('FRAME26','frame-gold-light')).status,200);
+  assert.equal((await redeem(client,'FRAME26')).status,200);
+  assert.equal((await equip('frame-gold-light')).status,200);
+  assert.equal((await prisma.user.findUniqueOrThrow({where:{id:record.id}})).popcorn,record.popcorn);
+  assert.equal(await prisma.cosmeticPurchase.count({where:{userId:record.id,pricePaid:0}}),2);
 });

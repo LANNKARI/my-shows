@@ -204,7 +204,7 @@ function Shop({ refreshSession }: { refreshSession: () => Promise<void> }) {
   const selectedId = (kind: CosmeticKind) =>
     kind === "frame" ? user.avatarFrame : kind === "profile" ? user.profileStyle : user.siteTheme;
   const isOwned = (item: CosmeticItem) =>
-    item.premium || item.roleId ? !!data.entitlements?.includes(item.id) : item.price === 0 || owned.has(item.id);
+    item.premium || item.roleId ? !!data.entitlements?.includes(item.id) : (!item.price && !item.promoOnly) || owned.has(item.id);
   const shown = catalog.filter(
     (item) => item.kind === category && (item.kind !== "theme" || item.tone === themeTone) && (tab === "shop" || isOwned(item)),
   );
@@ -428,10 +428,10 @@ function Shop({ refreshSession }: { refreshSession: () => Promise<void> }) {
         <>
           {active?.kind === "theme" && (
             <section className="cx-preview-banner cx-theme-preview" aria-label="Примерка темы">
-              <div><h2>🍂 Примерка: {active.name}</h2><p className="cx-muted">Тема видна только вам. {isOwned(active) ? "Уже в вашей коллекции." : `Стоимость: ${active.price} 🍿. Покупка навсегда.`}</p></div>
+              <div><h2>Примерка: {active.name}</h2><p className="cx-muted">Тема видна только вам. {isOwned(active) ? "Уже в вашей коллекции." : active.promoOnly ? "Открывается по промокоду." : active.premium ? "Доступно с Premium." : `Стоимость: ${active.price} 🍿. Покупка навсегда.`}</p></div>
               <div className="cx-theme-preview-actions">
                 <button className="cx-button" disabled={busy} onClick={stopPreview}>Отменить примерку</button>
-                {(active.premium||active.roleId)&&!isOwned(active)?<Link className="cx-button cx-primary" href="/premium">Подключить Premium</Link>:isOwned(active) ? <button className="cx-button cx-primary" disabled={busy} onClick={() => void mutate("equip", active)}>Применить тему</button> : <button className="cx-button cx-primary" disabled={busy || user.popcorn < active.price} onClick={() => { setError(""); setQuote(active); }}>Купить за {active.price} 🍿</button>}
+                {active.promoOnly && !isOwned(active) ? <Link className="cx-button cx-primary" href="/rewards#promo-code">Ввести промокод</Link> : (active.premium||active.roleId)&&!isOwned(active)?<Link className="cx-button cx-primary" href="/premium">Подключить Premium</Link>:isOwned(active) ? <button className="cx-button cx-primary" disabled={busy} onClick={() => void mutate("equip", active)}>Применить тему</button> : <button className="cx-button cx-primary" disabled={busy || user.popcorn < active.price} onClick={() => { setError(""); setQuote(active); }}>Купить за {active.price} 🍿</button>}
               </div>
               {!isOwned(active) && user.popcorn < active.price && <p className="cx-muted">Не хватает {active.price - user.popcorn} попкорна. Примерка бесплатна.</p>}
             </section>
@@ -508,7 +508,7 @@ function Shop({ refreshSession }: { refreshSession: () => Promise<void> }) {
                       selected ? "cx-selected" : isOwned(item) ? "cx-owned" : ""
                     }
                   >
-                    {item.premium ? "✦ Premium" : item.roleId ? "Первопроходец" : item.price === 0
+                    {item.promoOnly ? (isOwned(item) ? "В коллекции" : "По промокоду") : item.premium ? "✦ Premium" : item.roleId ? "Первопроходец" : item.price === 0
                       ? "Бесплатно"
                       : isOwned(item)
                         ? "Куплено"

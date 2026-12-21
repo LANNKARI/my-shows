@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { CosmeticItem } from "@/lib/cosmetics";
 
 const previews: Record<string, { tone: string; background?: string; colors: string[] }> = {
+  "theme-doom": { tone: "doom", colors: ["#69eab1", "#218e65", "#f0d093"] },
   "theme-obsidian": { tone: "obsidian", background: "obsidian-gold-preview.webp", colors: ["#d9ba73", "#8d784b", "#eee5d0"] },
   "theme-cosmos": { tone: "cosmos", background: "cosmos-nebula.webp", colors: ["#bda2ff", "#7760bb", "#ede5ff"] },
   "theme-mint": { tone: "mint", background: "mint-nebula.webp", colors: ["#367c53", "#a8cfb1", "#f2f8ed"] },
@@ -39,9 +40,11 @@ export default function ThemeSwatch({ item }: { item: CosmeticItem }) {
             <text className="cx-mini-text" x="55" y="92" fontSize="12" fontWeight="750">Ещё одна история</text>
             <rect className="cx-mini-muted" x="55" y="101" width="111" height="3" rx="1.5" />
             <rect className="cx-mini-accent" x="55" y="113" width="63" height="12" rx="6" />
+            {preview.tone === "doom" ? <image href="/backgrounds/doom.svg" x="262" y="72" width="82" height="64" preserveAspectRatio="xMidYMin slice" /> : <>
             <circle fill={`url(#${id}-sky)`} cx="306" cy="102" r="23" />
             <ellipse className="cx-mini-orbit" cx="306" cy="102" rx="36" ry="10" transform="rotate(-25 306 102)" />
             <path className="cx-mini-highlight" d="M301 91V113L318 102Z" />
+            </>}
             {[0, 1, 2, 3].map((index) => <g key={index} transform={`translate(${42 + index * 81} 148)`}>
               <rect className="cx-mini-tile" width="73" height="55" rx="6" />
               <rect fill={`url(#${id}-sky)`} width="73" height="36" rx="6" opacity={1 - index * .12} />

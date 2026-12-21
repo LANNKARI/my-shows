@@ -1,0 +1,72 @@
+:root[data-site-theme="doom"] {
+  --bg: #03130f;
+  --bg-2: #0b241e;
+  --bg-3: #163e32;
+  --border: #30594b;
+  --text: #ebfff7;
+  --text-dim: #adcac0;
+  --accent: #69eab1;
+  --accent-2: #94f6cc;
+  --on-accent: #012a1a;
+  --hero: #10382b;
+  --gold: #f0d093;
+  --shadow: 0 14px 42px #0003;
+  --tone-50: #f7fffc;
+  --tone-100: #ebfff7;
+  --tone-200: #d6f1e7;
+  --tone-300: #bddacf;
+  --tone-400: #adcac0;
+  --tone-500: #9ab7ae;
+  --tone-600: #89ac9e;
+  --tone-700: #517468;
+  --tone-800: #30594b;
+  --tone-850: #163e32;
+  --tone-900: #0b241e;
+}
+:root[data-site-theme="doom"] body::before {
+  background:
+    linear-gradient(to top, #03130f 0%, transparent 34%),
+    url("/backgrounds/doom.svg") right -3vw top 80px / min(36vw, 66vh) auto
+      no-repeat,
+    radial-gradient(ellipse at 87% 35%, #117c51, transparent 36%),
+    linear-gradient(110deg, #04241ee6, #02110ef5),
+    #03130f url("/backgrounds/cosmos-nebula.webp") center/cover no-repeat;
+}
+:root[data-site-theme="doom"] .site-header {
+  background: #041710f5;
+}
+:root[data-site-theme="doom"] :is(.promo-code-panel, .theme-reward-balance) {
+  background: linear-gradient(110deg, #11352ef5, #071c17ed);
+}
+:root[data-site-theme="doom"] .rewards-page > h1::before {
+  content: "✦  ДОКТОР ДУМ";
+  display: block;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: var(--gold);
+}
+@media (min-width: 1100px) {
+  :root[data-site-theme="doom"] .rewards-page {
+    margin-left: 0;
+    max-width: min(66vw, 1024px);
+  }
+}
+@media (max-width: 1099px) {
+  :root[data-site-theme="doom"] body::before {
+    background:
+      linear-gradient(to bottom, transparent 265px, #03130f 470px),
+      url("/backgrounds/doom.svg") right -32px top 64px / 250px auto no-repeat,
+      radial-gradient(ellipse at 90% 170px, #117c51, transparent 245px),
+      #03130f;
+  }
+  :root[data-site-theme="doom"] .rewards-page > h1 {
+    max-width: 48%;
+    min-height: 200px;
+    padding-top: 36px;
+    font-size: clamp(24px, 7vw, 34px);
+  }
+  :root[data-site-theme="doom"] .rewards-page > h1::before {
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+}
