@@ -451,6 +451,7 @@ function TrackerContent({ id, userId }: { id: string; userId: string }) {
               <span>{show.genres?.join(", ")}</span>
             </div>
             <TitleRatings
+              showId={show.id}
               tmdb={show.tmdbRating}
               rating={userShow.userRating}
               busy={disabled}

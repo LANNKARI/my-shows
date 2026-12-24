@@ -260,6 +260,7 @@ function ShowContent({
             )}
           </div>
           <TitleRatings
+            showId={show.id}
             tmdb={show.tmdbRating}
             rating={personal?.userRating}
             busy={disabled}

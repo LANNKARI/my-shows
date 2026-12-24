@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import type { ExternalRating } from "@/lib/title-ratings";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { libraryStatuses } from "@/lib/library";
 
@@ -59,12 +60,37 @@ export function LovedTitleButton({ value, busy, save }: PersonalControlProps) {
   </button>;
 }
 
+function ExternalRatings({ showId }: { showId: number }) {
+  const [scores, setScores] = useState<ExternalRating[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/shows/${showId}/ratings`, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.ratings))
+          setScores(data.ratings);
+      })
+      .catch(() => { /* Keep TMDB and personal ratings available offline. */ });
+    return () => controller.abort();
+  }, [showId]);
+
+  return scores.map(({ source, value, votes }) => (
+    <div key={source} className="td-rating">
+      <span>{source}</span>
+      <strong>{value}</strong>
+      {votes && <span>Голосов: {votes.toLocaleString("ru-RU")}</span>}
+    </div>
+  ));
+}
+
 export function TitleRatings({
+  showId,
   tmdb,
   rating,
   busy,
   save,
 }: {
+  showId: number;
   tmdb?: number | null;
   rating?: number | null;
   busy: boolean;
@@ -78,6 +104,7 @@ export function TitleRatings({
           <i aria-hidden="true">★</i> {tmdb && tmdb > 0 ? tmdb.toFixed(1) : "—"}
         </strong>
       </div>
+      <ExternalRatings key={showId} showId={showId} />
       <label className="td-rating">
         <span>Моя оценка</span>
         <select

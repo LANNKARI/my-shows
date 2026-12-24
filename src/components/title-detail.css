@@ -725,3 +725,21 @@
 .td-calendar-state{font-size:12px;color:var(--text-dim);flex-shrink:0}.td-calendar-state[data-future="true"]{color:var(--accent)}
 .td-calendar-error{font-size:12px;color:var(--text-dim);margin-top:12px}.td-calendar-error button{color:var(--accent);text-decoration:underline;padding:8px}
 @media(max-width:640px){.td-calendar{padding:16px}.td-calendar-toggle>span:first-child{font-size:15px}.td-calendar-action{font-size:11px}.td-calendar-episode{gap:10px}.td-calendar-state{font-size:11px}.td-calendar-copy strong{font-size:12px}.td-calendar-list{max-height:340px}}
+
+@media (max-width: 767px) {
+  .td-hero > .td-poster-column {
+    max-width: 164px;
+  }
+  .td-hero .td-ratings, .td-tracker-header .td-ratings {
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .td-hero .td-rating, .td-tracker-header .td-rating {
+    padding: 5px 7px;
+    gap: 2px;
+    font-size: 10px;
+  }
+  .td-hero .td-rating strong, .td-hero .td-rating select {
+    font-size: 14px;
+  }
+}

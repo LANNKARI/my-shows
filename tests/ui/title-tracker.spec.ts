@@ -72,6 +72,12 @@ async function setup(
   await page.route("**/api/**", async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname;
+    if (path === "/api/shows/10/ratings")
+      return route.fulfill({ json: { ratings: [
+        { source: "IMDb", value: "8.3", votes: 1234567 },
+        { source: "Rotten Tomatoes", value: "92%" },
+        { source: "Metacritic", value: "78/100" },
+      ] } });
     if (path.endsWith("/images")) return route.fulfill({json:{images:[]}});
     if (path.endsWith("/note"))
       return route.fulfill({ json: { text: "", updatedAt: null } });
@@ -243,6 +249,8 @@ for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
     await page.goto("/show/10");
+    await expect(page.getByText("92%", { exact: true })).toBeVisible();
+    await expect(page.getByText("78/100", { exact: true })).toBeVisible();
     await expect(
       main(page).getByRole("heading", { name: "Тихий отдел" }),
     ).toBeVisible();
@@ -263,6 +271,8 @@ for (const width of [320, 390, 1440]) {
       fullPage: true,
     });
     await page.goto("/library/10");
+    await expect(page.getByText("92%", { exact: true })).toBeVisible();
+    await expect(page.getByText("78/100", { exact: true })).toBeVisible();
     await expect(current(page).getByText("Сезон 1 · Серия 4")).toBeVisible();
     await expect(
       current(page).getByRole("button", { name: "Отметить серию" }),
